@@ -32,10 +32,18 @@ const fields = {
 };
 const storageKey = 'ra-life-lab-v1';
 const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const appleMobile=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 const defaults = () => ({
-  version:1, mode:/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ios' : 'web',
-  custom:[], favorites:[], history:[], overrides:{}, timer:null, teaProgress:{}, teaMode:'web'
+  version:1, mode:appleMobile()?'ios':'web', timerModeVersion:2,
+  custom:[], favorites:[], history:[], overrides:{}, timer:null, teaProgress:{}
 });
+function migrateMode(data){
+  if(data.timerModeVersion!==2){
+    data={...data,mode:appleMobile()?'ios':data.mode,timerModeVersion:2};
+  }
+  const {teaMode,...unified}=data;
+  return unified;
+}
 const id = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const duration = n => Number.isInteger(n) && n >= 1 && n <= 359999;
@@ -77,7 +85,8 @@ try {
     const parsed = JSON.parse(saved);
     if (!validate(parsed)) throw new Error('Invalid storage');
     if (parsed.timer && (!object(parsed.timer) || !Number.isFinite(parsed.timer.end) || typeof parsed.timer.title !== 'string')) parsed.timer = null;
-    state = parsed;
+    state = migrateMode(parsed);
+    try {localStorage.setItem(storageKey,JSON.stringify(state));} catch {}
   }
 } catch {
   startupWarning = '無法讀取本機資料，目前使用預設內容。';
@@ -163,19 +172,19 @@ function teaProgress(itemId){
 }
 function teaSave(itemId,p,extra={}){return save({...state,...extra,teaProgress:{...state.teaProgress,[itemId]:p}});}
 function teaPanel(item){
-  const p=teaProgress(item.id),n=p.done.length,active=state.timer?.itemId===item.id&&state.timer?.teaDay===p.day,native=state.teaMode==='ios';
-  return '<section class="panel"><div class="row spread"><h2>七泡計時</h2><small>V2.0</small></div>'+
+  const p=teaProgress(item.id),n=p.done.length,active=state.timer?.itemId===item.id&&state.timer?.teaDay===p.day,native=state.mode==='ios';
+  return '<section class="panel"><div class="row spread"><h2>七泡計時</h2><small>V2.1</small></div>'+
     '<div class="row spread"><strong>今日已完成 '+n+' / 7</strong><strong>剩餘 '+(7-n)+' 泡</strong></div>'+
     '<progress max="7" value="'+n+'" aria-label="沖泡進度" style="width:100%;accent-color:#42664a"></progress>'+
     '<div class="row spread"><button data-tea-hide="'+attr(item.id)+'">'+(p.hide?'顯示已完成':'隱藏已完成')+'</button><button data-tea-reset="'+attr(item.id)+'">重新泡一壺</button></div>'+
-    '<div class="row spread"><small>計時方式：'+(native?'iPhone 原生（可能跳轉）':'網頁（留在本頁）')+'</small><button data-tea-mode="'+(native?'web':'ios')+'">'+(native?'改用網頁':'改用原生')+'</button></div>'+
-    (active?'<div class="metric" style="text-align:center"><strong>'+escape(state.timer.title)+'</strong><div class="count" id="clock">00:00</div><small>'+(state.timer.native?'原生計時仍需到時鐘停止。':'倒數中，請保持畫面開啟。')+'</small><button data-stop>停止網頁倒數</button></div>':'')+
+    '<div class="row spread"><small>全站計時方式：'+(native?'iPhone 捷徑（原生響鈴）':'網頁（留在本頁）')+'</small><button data-global-mode="'+(native?'web':'ios')+'">'+(native?'全站改用網頁':'全站改用捷徑')+'</button></div>'+
+    (active?timerDisplay():'')+
     (n===7?'<p style="font-weight:700">✓ 今日七泡全部完成！</p>':'')+
     item.steps.map(([name,seconds,desc],i)=>{
       const done=p.done.includes(i),ready=p.ready.includes(i),running=active&&state.timer.stepIndex===i;
       if(done&&p.hide)return '';
       return '<div class="row step"><div style="min-width:100px"><h3'+(done?' style="text-decoration:line-through"':'')+'>'+escape(name)+'</h3><small>'+escape(ready&&!done?'時間到，請出湯後打勾':desc)+' · '+timeLabel(seconds)+'</small></div>'+
-        (done?'':'<button class="primary" data-tea-start="'+i+'" data-tea-id="'+attr(item.id)+'" '+(running?'disabled':'')+'>'+(running?'計時中':ready?'再計時':'開始')+'</button>')+
+        (done?'':'<button class="primary" data-tea-start="'+i+'" data-tea-id="'+attr(item.id)+'" '+(running?'disabled':'')+'>'+(running?'計時中':ready?'再計時':native?'捷徑開始':'開始')+'</button>')+
         '<button data-tea-check="'+i+'" data-tea-id="'+attr(item.id)+'" aria-pressed="'+done+'" aria-label="'+escape(name+(done?'取消完成':'確認完成'))+'">'+(done?'✓ 已完成':'○ 完成')+'</button></div>';
     }).join('')+'<small>出湯後點「完成」。隔天自動恢復七泡；網頁背景或鎖屏不保證響鈴。</small></section>';
 }
@@ -187,7 +196,7 @@ function itemDetail(item) {
   const scaler = item.group === 'recipes' ? '<section class="panel"><h2>食材換算</h2>' +
     label('換算份數', number('scale',item.serves,0.1,100000,'any')) + '<div id="ingredients">' + ingredientRows(item,item.serves) + '</div></section>' : '';
   const steps = item.group === 'tea' ? teaPanel(item) : item.steps.length ? '<section class="panel"><h2>' + (item.group === 'tea' ? '七泡計時' : '分段計時') + '</h2>' +
-    '<p class="muted">' + (state.mode === 'ios' ? '將時間送給 iPhone 系統計時器。每個步驟由你開始。' : '使用前景網頁計時。每個步驟由你開始。') + '</p>' +
+    '<p class="muted">' + (state.mode === 'ios' ? '使用 Life Lab Timer 捷徑，由 iPhone 原生響鈴。每個步驟由你開始。' : '使用前景網頁計時。每個步驟由你開始。') + '</p>' + (state.timer?.itemId===item.id?timerDisplay():'') +
     item.steps.map(([name,seconds,desc], index) => {
       const instruction = item.group === 'coffee' ? '注水至 ' + fmt.format(item.metrics[1] * [45/240,0.5,0.75,1][index]) +
         ' g' + (index === 3 ? '，等待滴濾完成' : '') : desc;
@@ -228,10 +237,14 @@ function editor(group, item) {
     label('名稱','<input name="name" required maxlength="80" value="' + attr(template.name) + '">') +
     inputs + '<button class="primary">儲存</button></form></div>';
 }
+function timerDisplay(){
+  const t=state.timer;
+  return '<div class="metric" style="text-align:center"><strong>'+escape(t.title)+'</strong><div class="count" id="clock">00:00</div><small>'+(t.native?'網頁僅顯示預計剩餘時間；原生時鐘負責響鈴。':'倒數中，請保持畫面開啟。')+'</small><button data-stop>'+ (t.native?'清除網頁顯示（不取消原生計時）':'停止計時')+'</button></div>';
+}
 function timerPage() {
   return page('計時', state.mode === 'ios' ? '預設交給 iPhone 系統計時器' : '網頁前景計時，請保持頁面開啟') +
-    '<section class="panel"><p id="clock-label">' + escape(state.timer?.title || '網頁計時器') +
-    '</p><div class="count" id="clock">00:00</div>' + (state.timer ? '<button data-stop type="button">停止網頁計時</button>' : '') +
+    '<section class="panel"><p id="clock-label">' + escape(state.timer?.title || (state.mode==='ios'?'iPhone 捷徑計時':'網頁計時器')) +
+    '</p><div class="count" id="clock">00:00</div>' + (state.timer ? '<button data-stop type="button">'+(state.timer.native?'清除網頁顯示（不取消原生計時）':'停止網頁計時')+'</button>' : '') +
     '<form data-form="timer"><div class="fields">' + label('小時',number('hours',0,0,99)) +
     label('分鐘',number('minutes',1,0,59)) + label('秒',number('seconds',0,0,59)) +
     '</div><button class="primary">開始計時</button></form></section>' +
@@ -248,7 +261,7 @@ function historyPage() {
 }
 function settings() {
   return page('設定','計時方式與本機資料','home') +
-    '<section class="panel"><h2>計時方式</h2><form data-form="mode">' +
+    '<section class="panel"><h2>全站計時方式 · V2.1</h2><p>泡茶、咖啡、氣炸、優格、健身、私人食譜及自訂計時使用同一個設定。</p><form data-form="mode">' +
     label('預設計時器','<select name="mode"><option value="ios"' + (state.mode === 'ios' ? ' selected' : '') +
     '>iPhone 系統計時（捷徑）</option><option value="web"' + (state.mode === 'web' ? ' selected' : '') +
     '>網頁前景計時</option></select>') + '<button class="primary">儲存設定</button></form></section>' +
@@ -286,7 +299,7 @@ function historyEntry(data) {
   return [{at:Date.now(),note:'',...data},...state.history].slice(0,1000);
 }
 let audio,wakeLock;
-async function keepAwake(){try{if(navigator.wakeLock&&!document.hidden&&state.timer?.itemId&&!state.timer.native&&!wakeLock){const l=await navigator.wakeLock.request('screen');if(!state.timer?.itemId||state.timer.native){await l.release();return;}wakeLock=l;l.addEventListener('release',()=>{if(wakeLock===l)wakeLock=null;});}}catch{}}
+async function keepAwake(){try{if(navigator.wakeLock&&!document.hidden&&state.timer&&!state.timer.native&&!wakeLock){const l=await navigator.wakeLock.request('screen');if(!state.timer||state.timer.native){await l.release();return;}wakeLock=l;l.addEventListener('release',()=>{if(wakeLock===l)wakeLock=null;});}}catch{}}
 function releaseAwake(){if(wakeLock){const l=wakeLock;wakeLock=null;l.release().catch(()=>{});}}
 function prepareAudio() {
   try {
@@ -328,34 +341,37 @@ function updateClock() {
     }
     if(!save(next))state=next;releaseAwake();if(!t.native)ring();
     if(location.hash==='#timer'||location.hash==='#item/'+t.itemId)render();
-    notify(title+'・時間到'+(t.itemId?'，出湯後請打勾':''));
+    notify(title+'・時間到'+(t.teaDay?'，出湯後請打勾':''));
   }
 }
 function launchTea(item,i){
   if(item?.group!=='tea'||!Number.isInteger(i)||!item.steps[i])return;
   const p=teaProgress(item.id);if(p.done.includes(i))return;
-  if(state.timer&&!confirm('換成新的網頁倒數？原生計時需到時鐘停止。'))return;
-  const [name,seconds]=item.steps[i],title=item.name+'・'+name,native=state.teaMode==='ios';
-  if(!duration(seconds))return;if(!native)prepareAudio();
-  p.ready=p.ready.filter(n=>n!==i);
-  if(!teaSave(item.id,p,{timer:{title,end:Date.now()+seconds*1000,itemId:item.id,stepIndex:i,teaDay:p.day,native},history:historyEntry({title,seconds,kind:native?'ios':'web'})}))return;
-  render();
-  if(native){releaseAwake();location.href='shortcuts://x-callback-url/run-shortcut?name='+encodeURIComponent('Life Lab Timer')+'&input=text&text='+seconds+'&x-success='+encodeURIComponent(location.href);}
-  else keepAwake();
+  const [name,seconds]=item.steps[i];
+  launch(seconds,item.name+'・'+name,{itemId:item.id,stepIndex:i,teaDay:p.day});
 }
-function launch(seconds, title) {
-  if (!duration(seconds)) return notify('請輸入 1 秒至 99 小時 59 分 59 秒。');
-  if (state.mode === 'ios') {
-    save({...state,history:historyEntry({title,seconds,kind:'ios'})});
-    location.href = shortcutURL(seconds);
-    return;
+function launch(seconds,title,meta={}){
+  if(!duration(seconds))return notify('請輸入 1 秒至 99 小時 59 分 59 秒。');
+  updateClock();
+  if(state.timer&&!confirm(state.timer.native?'開始新計時？先前 iPhone 原生計時如仍在執行，需到時鐘停止。':'要換成新的網頁計時嗎？'))return;
+  const native=state.mode==='ios';
+  const route=location.hash;
+  if(!meta.itemId&&route.startsWith('#item/')){
+    const item=get(route.split('/')[1]);if(item)meta={...meta,itemId:item.id};
   }
-  if (state.timer && !confirm('要換成新的網頁計時嗎？')) return;
   releaseAwake();
-  prepareAudio();
-  if (!save({...state,timer:{title,end:Date.now()+seconds*1000},history:historyEntry({title,seconds,kind:'web'})})) return;
-  if (location.hash === '#timer') render();
-  else location.hash = 'timer';
+  if(!native)prepareAudio();
+  const timer={title,end:Date.now()+seconds*1000,native,...meta};
+  const extra={timer,history:historyEntry({title,seconds,kind:native?'ios':'web'})};
+  let ok;
+  if(meta.teaDay){const p=teaProgress(meta.itemId);p.ready=p.ready.filter(n=>n!==meta.stepIndex);ok=teaSave(meta.itemId,p,extra);}
+  else ok=save({...state,...extra});
+  if(!ok)return;
+  render();
+  if(native){
+    // Same proven URL for every tool. Never switch to web or force open another Safari window.
+    location.href=shortcutURL(seconds);
+  }else keepAwake();
 }
 function exportData(kind) {
   const data = kind === 'recipes' ? {type:'life-lab-recipes',version:1,recipes:state.custom.filter(item => item.group === 'recipes')} :
@@ -383,7 +399,7 @@ async function importData(file) {
       if (save({...state,custom:[...updated,...data.recipes.filter(item => !existing.has(item.id))]})) notify('食譜已匯入。');
     } else {
       if (!validate(data)) throw new Error();
-      if (confirm('以備份內容取代這部裝置的食譜、收藏、紀錄與設定？') && save({...data,timer:null})) notify('備份已還原。');
+      if (confirm('以備份內容取代這部裝置的食譜、收藏、紀錄與設定？') && save({...migrateMode(data),timer:null})) notify('備份已還原。');
     }
   } catch {
     notify('無法匯入。請選擇有效的 Life Lab JSON 檔案（5 MB 以下）。');
@@ -394,7 +410,7 @@ screen.addEventListener('click', event => {
   if (!button) return;
   const data = button.dataset;
   if('teaStart' in data)return launchTea(get(data.teaId),Number(data.teaStart));
-  if('teaMode' in data){if(save({...state,teaMode:data.teaMode}))render();return;}
+  if('globalMode' in data){if(['ios','web'].includes(data.globalMode)&&save({...state,mode:data.globalMode,timerModeVersion:2}))render();return;}
   if('teaHide' in data){const p=teaProgress(data.teaHide);p.hide=!p.hide;if(teaSave(data.teaHide,p))render();return;}
   if('teaReset' in data){
     if(!confirm('重新泡一壺？將清除今天這款茶的完成紀錄。'))return;
@@ -453,7 +469,7 @@ screen.addEventListener('submit', async event => {
     return;
   }
   let next;
-  if (kind === 'mode') next = {...state,mode:read('mode')};
+  if (kind === 'mode') next = {...state,mode:read('mode'),timerModeVersion:2};
   if (kind === 'note' && item && read('note')) next = {...state,history:historyEntry({kind:'note',title:item.name,note:read('note')})};
   const readMetrics = template => template.metrics?.map((value,i) => data.has('metric'+i) ? Number(read('metric'+i)) : value);
   const readSteps = template => template.steps.map(([name, ,desc],i) => [name,Number(read('step'+i)),desc]);
@@ -494,7 +510,7 @@ window.addEventListener('storage',event => {
   if (event.key !== storageKey || !event.newValue) return;
   try {
     const data = JSON.parse(event.newValue);
-    if (validate(data)) { state = data; render(); }
+    if (validate(data)) { state = migrateMode(data); render(); }
   } catch {}
 });
 document.addEventListener('visibilitychange',()=>{updateClock();if(!document.hidden)keepAwake();});
