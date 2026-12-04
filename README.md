@@ -11,18 +11,15 @@
 
 [GitHub Pages 發佈說明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
-## iPhone 計時
+## iPhone 計時器
 
-在 Safari 開啟網址，從分享選單選擇「加入主畫面」，如有「作為網頁 App 打開」則一併啟用。兩支手機各建立一次名為 `Life Lab Timer` 的捷徑。加入「從輸入取得數字」並選「捷徑輸入」，再加入時鐘的「啟動計時器」，時間填數字變數，單位選秒。若選不到「捷徑輸入」，先開啟該捷徑的分享表單設定並接受文字。
+點「計時器」會將該泡或該段的秒數交給已設定的 `Life Lab Timer` 捷徑。若要留在 Life Lab，直接對 Siri 說「設定 45 秒計時器」，並依畫面更換時間。iPhone 的原生計時器負責響鈴。泡茶時，出湯後逐泡點「完成」，進度會儲存在這部裝置，隔天重新計算。
 
-App 會使用 `shortcuts://run-shortcut?name=Life%20Lab%20Timer&input=text&text=60` 這類連結。從「設定」按 10 秒測試按鈕，確認 Clock 有倒數，鎖屏等候響鈴。再由主畫面 App 開啟天池高山茶並測試第三泡 60 秒。系統響鈴後回到 App 啟動下一段。iOS 可能顯示開啟捷徑的提示，實際行為以各台 iPhone 為準。App 的 iOS 紀錄代表已請求啟動捷徑。
-
-[Apple 捷徑 URL 文件](https://support.apple.com/zh-tw/guide/shortcuts/apd624386f42/ios)  
 [Apple 系統計時器說明](https://support.apple.com/guide/iphone/set-timers-iph8241d6b2a/ios)
 
 ## 私人資料
 
-每部手機在自己的網頁 App 儲存紀錄、收藏、自訂配方與私人食譜。私人食譜可以從「設定」匯出 JSON 傳給對方。對方匯入後會新增或更新同一食譜並保留自己的紀錄。完整備份可還原整套資料，包含私人食譜與紀錄，請保存在私人位置。更換網址、清除網站資料或換手機前先備份。前景網頁計時需保持頁面開啟，建議手機鎖屏時使用 iPhone 系統計時。
+每部手機在自己的網頁 App 儲存紀錄、收藏、自訂配方與私人食譜。私人食譜可以從「設定」匯出 JSON 傳給對方。對方匯入後會新增或更新同一食譜並保留自己的紀錄。完整備份可還原整套資料，包含私人食譜與紀錄，請保存在私人位置。更換網址、清除網站資料或換手機前先備份。
 
 ## 本機開發與更新
 
