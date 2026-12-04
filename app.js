@@ -31,9 +31,10 @@ const fields = {
   yogurt: ['鮮奶（g）','原味優格（g）','發酵溫度（°C）']
 };
 const storageKey = 'ra-life-lab-v1';
+const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const defaults = () => ({
   version:1, mode:/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ios' : 'web',
-  custom:[], favorites:[], history:[], overrides:{}, timer:null
+  custom:[], favorites:[], history:[], overrides:{}, timer:null, teaProgress:{}, teaMode:'web'
 });
 const id = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -155,6 +156,29 @@ function timingInputs(item) {
   return '<div class="fields">' + item.steps.map(([title, seconds],i) =>
     label(title + '（秒）', number('step'+i, seconds))).join('') + '</div>';
 }
+function teaProgress(itemId){
+  const s=state.teaProgress?.[itemId],day=localDay();
+  const clean=v=>Array.isArray(v)?[...new Set(v.filter(n=>Number.isInteger(n)&&n>=0&&n<7))]:[];
+  return s?.day===day?{day,done:clean(s.done),ready:clean(s.ready),hide:s.hide!==false}:{day,done:[],ready:[],hide:true};
+}
+function teaSave(itemId,p,extra={}){return save({...state,...extra,teaProgress:{...state.teaProgress,[itemId]:p}});}
+function teaPanel(item){
+  const p=teaProgress(item.id),n=p.done.length,active=state.timer?.itemId===item.id&&state.timer?.teaDay===p.day,native=state.teaMode==='ios';
+  return '<section class="panel"><div class="row spread"><h2>七泡計時</h2><small>V2.0</small></div>'+
+    '<div class="row spread"><strong>今日已完成 '+n+' / 7</strong><strong>剩餘 '+(7-n)+' 泡</strong></div>'+
+    '<progress max="7" value="'+n+'" aria-label="沖泡進度" style="width:100%;accent-color:#42664a"></progress>'+
+    '<div class="row spread"><button data-tea-hide="'+attr(item.id)+'">'+(p.hide?'顯示已完成':'隱藏已完成')+'</button><button data-tea-reset="'+attr(item.id)+'">重新泡一壺</button></div>'+
+    '<div class="row spread"><small>計時方式：'+(native?'iPhone 原生（可能跳轉）':'網頁（留在本頁）')+'</small><button data-tea-mode="'+(native?'web':'ios')+'">'+(native?'改用網頁':'改用原生')+'</button></div>'+
+    (active?'<div class="metric" style="text-align:center"><strong>'+escape(state.timer.title)+'</strong><div class="count" id="clock">00:00</div><small>'+(state.timer.native?'原生計時仍需到時鐘停止。':'倒數中，請保持畫面開啟。')+'</small><button data-stop>停止網頁倒數</button></div>':'')+
+    (n===7?'<p style="font-weight:700">✓ 今日七泡全部完成！</p>':'')+
+    item.steps.map(([name,seconds,desc],i)=>{
+      const done=p.done.includes(i),ready=p.ready.includes(i),running=active&&state.timer.stepIndex===i;
+      if(done&&p.hide)return '';
+      return '<div class="row step"><div style="min-width:100px"><h3'+(done?' style="text-decoration:line-through"':'')+'>'+escape(name)+'</h3><small>'+escape(ready&&!done?'時間到，請出湯後打勾':desc)+' · '+timeLabel(seconds)+'</small></div>'+
+        (done?'':'<button class="primary" data-tea-start="'+i+'" data-tea-id="'+attr(item.id)+'" '+(running?'disabled':'')+'>'+(running?'計時中':ready?'再計時':'開始')+'</button>')+
+        '<button data-tea-check="'+i+'" data-tea-id="'+attr(item.id)+'" aria-pressed="'+done+'" aria-label="'+escape(name+(done?'取消完成':'確認完成'))+'">'+(done?'✓ 已完成':'○ 完成')+'</button></div>';
+    }).join('')+'<small>出湯後點「完成」。隔天自動恢復七泡；網頁背景或鎖屏不保證響鈴。</small></section>';
+}
 function itemDetail(item) {
   const favorite = state.favorites.includes(item.id);
   const units = {tea:['g','g','°C'],coffee:['g','g','°C'],air:['份','','°C'],yogurt:['g','g','°C']};
@@ -162,7 +186,7 @@ function itemDetail(item) {
     '<div class="metric"><small>' + fields[item.group][i].split('（')[0] + '</small><strong>' + value + ' ' + units[item.group][i] + '</strong></div>').join('') + '</div>' : '';
   const scaler = item.group === 'recipes' ? '<section class="panel"><h2>食材換算</h2>' +
     label('換算份數', number('scale',item.serves,0.1,100000,'any')) + '<div id="ingredients">' + ingredientRows(item,item.serves) + '</div></section>' : '';
-  const steps = item.steps.length ? '<section class="panel"><h2>' + (item.group === 'tea' ? '七泡計時' : '分段計時') + '</h2>' +
+  const steps = item.group === 'tea' ? teaPanel(item) : item.steps.length ? '<section class="panel"><h2>' + (item.group === 'tea' ? '七泡計時' : '分段計時') + '</h2>' +
     '<p class="muted">' + (state.mode === 'ios' ? '將時間送給 iPhone 系統計時器。每個步驟由你開始。' : '使用前景網頁計時。每個步驟由你開始。') + '</p>' +
     item.steps.map(([name,seconds,desc], index) => {
       const instruction = item.group === 'coffee' ? '注水至 ' + fmt.format(item.metrics[1] * [45/240,0.5,0.75,1][index]) +
@@ -261,7 +285,9 @@ function render() {
 function historyEntry(data) {
   return [{at:Date.now(),note:'',...data},...state.history].slice(0,1000);
 }
-let audio;
+let audio,wakeLock;
+async function keepAwake(){try{if(navigator.wakeLock&&!document.hidden&&state.timer?.itemId&&!state.timer.native&&!wakeLock){const l=await navigator.wakeLock.request('screen');if(!state.timer?.itemId||state.timer.native){await l.release();return;}wakeLock=l;l.addEventListener('release',()=>{if(wakeLock===l)wakeLock=null;});}}catch{}}
+function releaseAwake(){if(wakeLock){const l=wakeLock;wakeLock=null;l.release().catch(()=>{});}}
 function prepareAudio() {
   try {
     const Audio = window.AudioContext || window.webkitAudioContext;
@@ -283,7 +309,10 @@ function ring() {
     }
   }
 }
+let lastDay=localDay();
 function updateClock() {
+  const day=localDay();
+  if(day!==lastDay){lastDay=day;if(state.timer?.teaDay&&state.timer.teaDay!==day){if(!save({...state,timer:null}))state={...state,timer:null};releaseAwake();}if(location.hash.startsWith('#item/')&&get(location.hash.split('/')[1])?.group==='tea')render();}
   const remaining = state.timer ? Math.max(0,Math.ceil((state.timer.end-Date.now())/1000)) : 0;
   const clock = document.querySelector('#clock');
   if (clock) {
@@ -291,12 +320,28 @@ function updateClock() {
     clock.textContent = (parts[0] ? parts : parts.slice(1)).map(value => String(value).padStart(2,'0')).join(':');
   }
   if (state.timer && remaining === 0) {
-    const title = state.timer.title;
-    if (!save({...state,timer:null})) state = {...state,timer:null};
-    ring();
-    if (location.hash === '#timer') render();
-    notify(title + '・時間到');
+    const t=state.timer,title=t.title;
+    let next={...state,timer:null};
+    if(t.itemId&&t.teaDay===localDay()&&Number.isInteger(t.stepIndex)){
+      const p=teaProgress(t.itemId);if(!p.done.includes(t.stepIndex))p.ready=[...new Set([...p.ready,t.stepIndex])];
+      next={...next,teaProgress:{...state.teaProgress,[t.itemId]:p}};
+    }
+    if(!save(next))state=next;releaseAwake();if(!t.native)ring();
+    if(location.hash==='#timer'||location.hash==='#item/'+t.itemId)render();
+    notify(title+'・時間到'+(t.itemId?'，出湯後請打勾':''));
   }
+}
+function launchTea(item,i){
+  if(item?.group!=='tea'||!Number.isInteger(i)||!item.steps[i])return;
+  const p=teaProgress(item.id);if(p.done.includes(i))return;
+  if(state.timer&&!confirm('換成新的網頁倒數？原生計時需到時鐘停止。'))return;
+  const [name,seconds]=item.steps[i],title=item.name+'・'+name,native=state.teaMode==='ios';
+  if(!duration(seconds))return;if(!native)prepareAudio();
+  p.ready=p.ready.filter(n=>n!==i);
+  if(!teaSave(item.id,p,{timer:{title,end:Date.now()+seconds*1000,itemId:item.id,stepIndex:i,teaDay:p.day,native},history:historyEntry({title,seconds,kind:native?'ios':'web'})}))return;
+  render();
+  if(native){releaseAwake();location.href='shortcuts://x-callback-url/run-shortcut?name='+encodeURIComponent('Life Lab Timer')+'&input=text&text='+seconds+'&x-success='+encodeURIComponent(location.href);}
+  else keepAwake();
 }
 function launch(seconds, title) {
   if (!duration(seconds)) return notify('請輸入 1 秒至 99 小時 59 分 59 秒。');
@@ -306,6 +351,7 @@ function launch(seconds, title) {
     return;
   }
   if (state.timer && !confirm('要換成新的網頁計時嗎？')) return;
+  releaseAwake();
   prepareAudio();
   if (!save({...state,timer:{title,end:Date.now()+seconds*1000},history:historyEntry({title,seconds,kind:'web'})})) return;
   if (location.hash === '#timer') render();
@@ -347,10 +393,26 @@ screen.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
+  if('teaStart' in data)return launchTea(get(data.teaId),Number(data.teaStart));
+  if('teaMode' in data){if(save({...state,teaMode:data.teaMode}))render();return;}
+  if('teaHide' in data){const p=teaProgress(data.teaHide);p.hide=!p.hide;if(teaSave(data.teaHide,p))render();return;}
+  if('teaReset' in data){
+    if(!confirm('重新泡一壺？將清除今天這款茶的完成紀錄。'))return;
+    const active=state.timer?.itemId===data.teaReset;
+    if(active&&state.timer.native&&!confirm('原生計時需另外到時鐘停止。繼續？'))return;
+    if(teaSave(data.teaReset,{day:localDay(),done:[],ready:[],hide:true},active?{timer:null}:{})){if(active)releaseAwake();render();}return;
+  }
+  if('teaCheck' in data){
+    const item=get(data.teaId),i=Number(data.teaCheck);if(item?.group!=='tea'||!Number.isInteger(i)||!item.steps[i])return;
+    const p=teaProgress(item.id),was=p.done.includes(i);p.done=was?p.done.filter(n=>n!==i):[...p.done,i];p.ready=p.ready.filter(n=>n!==i);
+    const active=!was&&state.timer?.itemId===item.id&&state.timer?.stepIndex===i;
+    if(active&&state.timer.native&&!confirm('原生計時需另外到時鐘停止。仍標記完成？'))return;
+    if(teaSave(item.id,p,active?{timer:null}:{})){if(active)releaseAwake();render();}return;
+  }
   if ('start' in data) return launch(Number(data.start),data.title);
   if (data.export) return exportData(data.export);
   let next;
-  if ('stop' in data) next = {...state,timer:null};
+  if ('stop' in data) {if(state.timer?.native&&!confirm('只停止網頁倒數，原生計時仍需到時鐘停止。繼續？'))return;next={...state,timer:null};releaseAwake();}
   if (data.favorite) {
     const favorites = state.favorites.includes(data.favorite) ? state.favorites.filter(key => key !== data.favorite) : [...state.favorites,data.favorite];
     next = {...state,favorites};
@@ -435,10 +497,10 @@ window.addEventListener('storage',event => {
     if (validate(data)) { state = data; render(); }
   } catch {}
 });
-document.addEventListener('visibilitychange',updateClock);
+document.addEventListener('visibilitychange',()=>{updateClock();if(!document.hidden)keepAwake();});
 setInterval(updateClock,250);
 render();
 if (startupWarning) notify(startupWarning);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => notify('離線快取尚未就緒，下次連線時請重新開啟。'));
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(() => notify('離線快取尚未就緒，下次連線時請重新開啟。'));
 }
