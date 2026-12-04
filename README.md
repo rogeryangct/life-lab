@@ -11,6 +11,14 @@
 
 [GitHub Pages 發佈說明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
+## 泡茶預設值
+
+三款茶以各泡相同的注水溫度沖泡。預設秒數供試泡，可按茶葉批次、茶水比與口味調整。茶包裝有沖泡說明時，以該批茶的說明為準。
+
+- 天池高山茶以 95 °C 注水，首泡 45 秒，之後每泡加 10 秒。借用福壽山烏龍的沖泡節奏作為試泡起點。[雅園溏福壽山烏龍](https://www.elegantteahouse.com/article_d.php?id=398&lang=tw&tb=6)
+- 阿里山烏龍以 92 °C 注水，首泡 40 秒，之後每泡加 10 秒。92 °C 位於製茶廠建議的 90–95 °C 範圍內。[太平製茶阿里山高山茶](https://taipintaiwantea.com/product?id=alishan)
+- 台茶 18 號紅玉以 90 °C 注水，前三泡分別為 40、30、45 秒。第四泡起以每次加 15 秒作為試泡起點，茶湯轉淡時可提前結束。[日月老茶廠紅玉紅茶](https://www.assamteafarm.com.tw/zh-TW/products/tt18-ruby-150g)
+
 ## iPhone 計時器
 
 每泡點「計時器」，會把秒數交給已設定的 `Life Lab Timer`。捷徑以「時鐘」的「啟動計時器」動作開始倒數後結束，Life Lab 使用 Apple 的回呼網址開回該泡。出湯後點「完成」。需要確認捷徑時，可從「設定」測試 10 秒。iOS 決定以哪個視窗開啟回呼網址，可能會在 Safari 開啟同一頁。

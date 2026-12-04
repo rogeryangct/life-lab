@@ -10,9 +10,9 @@ const categories = {
 };
 const teaSteps = times => times.map((seconds, index) => ['第' + '一二三四五六七'[index] + '泡', seconds, '計時結束後出湯']);
 const presets = [
-  {id:'tianchi', group:'tea', name:'天池高山茶', metrics:[6,150,95], steps:teaSteps([45,45,60,75,90,120,150])},
-  {id:'oolong', group:'tea', name:'阿里山烏龍', metrics:[6,150,92], steps:teaSteps([40,45,55,70,90,110,140])},
-  {id:'hongyu', group:'tea', name:'台茶 18 號紅玉', metrics:[5,150,90], steps:teaSteps([35,40,50,60,75,90,120])},
+  {id:'tianchi', group:'tea', name:'天池高山茶', metrics:[6,150,95], steps:teaSteps([45,55,65,75,85,95,105])},
+  {id:'oolong', group:'tea', name:'阿里山烏龍', metrics:[6,150,92], steps:teaSteps([40,50,60,70,80,90,100])},
+  {id:'hongyu', group:'tea', name:'台茶 18 號紅玉', metrics:[5,150,90], steps:teaSteps([40,30,45,60,75,90,105])},
   {id:'pour', group:'coffee', name:'V60 日常手沖', metrics:[15,240,92], steps:[
     ['悶蒸',35,'注水至 45 g'],
     ['第二段',35,'注水至 120 g'],
@@ -192,7 +192,7 @@ function teaPanel(item) {
   const progress = teaProgress(item.id);
   const count = progress.done.length;
   return '<section class="panel"><div class="row spread"><h2>計時器</h2><span role="status">已完成 '+count+' / 7</span></div>' +
-    '<p class="muted">點該泡的「計時器」，出湯後點「完成」。</p>' +
+    '<p class="muted">秒數可依濃淡調整。出湯後點「完成」。</p>' +
     '<progress max="7" value="'+count+'" aria-label="沖泡進度"></progress>' +
     item.steps.map(([name,seconds],index) => {
       const done = progress.done.includes(index);
@@ -208,7 +208,7 @@ function itemDetail(item) {
   const favorite = state.favorites.includes(item.id);
   const units = {tea:['g','g','°C'],coffee:['g','g','°C'],air:['份','','°C'],yogurt:['g','g','°C']};
   const metrics = item.metrics ? '<div class="details">' + item.metrics.map((value,i) => item.group === 'air' && i === 1 ? '' :
-    '<div class="metric"><small>' + fields[item.group][i].split('（')[0] + '</small><strong>' + value + ' ' + units[item.group][i] + '</strong></div>').join('') + '</div>' : '';
+    '<div class="metric"><small>' + (item.group === 'tea' && i === 2 ? '各泡水溫' : fields[item.group][i].split('（')[0]) + '</small><strong>' + value + ' ' + units[item.group][i] + '</strong></div>').join('') + '</div>' : '';
   const scaler = item.group === 'recipes' ? '<section class="panel"><h2>食材換算</h2>' +
     label('換算份數', number('scale',item.serves,0.1,100000,'any')) + '<div id="ingredients">' + ingredientRows(item,item.serves) + '</div></section>' : '';
   const steps = item.group === 'tea' ? teaPanel(item) : item.steps.length ? '<section class="panel"><h2>計時器</h2>' + timerHint +
