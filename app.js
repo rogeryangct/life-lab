@@ -10,7 +10,7 @@ const categories = {
 };
 const teaSteps = times => times.map((seconds, index) => ['第' + '一二三四五六七'[index] + '泡', seconds, '計時結束後出湯']);
 const presets = [
-  {id:'tianchi', group:'tea', name:'天池高山茶', metrics:[6,150,95], steps:teaSteps([45,55,65,75,85,95,105])},
+  {id:'tianchi', group:'tea', name:'天池高山茶', metrics:[6,150,95], steps:teaSteps([60,50,60,80,110,140,170])},
   {id:'oolong', group:'tea', name:'阿里山烏龍', metrics:[6,150,92], steps:teaSteps([40,50,60,70,80,90,100])},
   {id:'hongyu', group:'tea', name:'台茶 18 號紅玉', metrics:[5,150,90], steps:teaSteps([40,30,45,60,75,90,105])},
   {id:'pour', group:'coffee', name:'V60 日常手沖', metrics:[15,240,92], steps:[
@@ -111,7 +111,7 @@ const page = (title, desc='', back='') => '<div class="pagehead">' +
   (back ? '<a class="back" href="#' + attr(back) + '">‹ 返回</a>' : '') +
   '<h1>' + escape(title) + '</h1>' + (desc ? '<p class="muted">' + escape(desc) + '</p>' : '') + '</div>';
 const timerHint = '<p class="muted">透過 iPhone 原生計時器響鈴。捷徑執行後會開回這一頁。</p>';
-const stepTime = seconds => '<strong class="step-time">' + timeLabel(seconds) + '</strong>';
+const stepTime = text => '<strong class="step-time">' + text + '</strong>';
 
 function shortcutURL(seconds, {route, step, custom=false}) {
   const returnURL = new URL(location.href);
@@ -128,9 +128,9 @@ function shortcutURL(seconds, {route, step, custom=false}) {
   const query = Object.entries(params).map(([key,value]) => key+'='+encodeURIComponent(value)).join('&');
   return 'shortcuts://x-callback-url/run-shortcut?' + query;
 }
-function timerLink(seconds, destination, name, text='計時器') {
+function timerLink(seconds, destination, name, text='啟動計時器') {
   return '<a class="button primary timer-action" href="'+attr(shortcutURL(seconds,destination))+
-    '" aria-label="'+attr(name+'計時器，'+timeLabel(seconds))+'">'+escape(text)+'</a>';
+    '" aria-label="'+attr(name ? name+'，'+text+'，'+timeLabel(seconds) : text)+'">'+escape(text)+'</a>';
 }
 
 function notify(message) {
@@ -197,7 +197,7 @@ function teaPanel(item) {
     item.steps.map(([name,seconds],index) => {
       const done = progress.done.includes(index);
       return '<div id="timer-step-'+index+'" class="step brew-step" tabindex="-1">' +
-        '<div class="brew-label"><h3>'+escape(name)+'</h3>'+stepTime(seconds)+'</div>' +
+        '<div class="brew-label"><h3>'+escape(name)+'</h3>'+stepTime(seconds+' 秒')+'</div>' +
         timerLink(seconds,{route:'item/'+item.id,step:index},name) +
         '<button type="button" data-tea-check="'+index+'" data-tea-id="'+attr(item.id)+'" aria-pressed="'+done+
         '" aria-label="'+escape(name+(done?'取消完成':'確認完成'))+'">'+(done?'已完成':'完成')+'</button></div>';
@@ -208,7 +208,7 @@ function itemDetail(item) {
   const favorite = state.favorites.includes(item.id);
   const units = {tea:['g','g','°C'],coffee:['g','g','°C'],air:['份','','°C'],yogurt:['g','g','°C']};
   const metrics = item.metrics ? '<div class="details">' + item.metrics.map((value,i) => item.group === 'air' && i === 1 ? '' :
-    '<div class="metric"><small>' + (item.group === 'tea' && i === 2 ? '各泡水溫' : fields[item.group][i].split('（')[0]) + '</small><strong>' + value + ' ' + units[item.group][i] + '</strong></div>').join('') + '</div>' : '';
+    '<div class="metric"><small>' + (item.group === 'tea' ? ['茶葉','每泡水量','各泡水溫'][i] : fields[item.group][i].split('（')[0]) + '</small><strong>' + value + ' ' + units[item.group][i] + '</strong></div>').join('') + '</div>' : '';
   const scaler = item.group === 'recipes' ? '<section class="panel"><h2>食材換算</h2>' +
     label('換算份數', number('scale',item.serves,0.1,100000,'any')) + '<div id="ingredients">' + ingredientRows(item,item.serves) + '</div></section>' : '';
   const steps = item.group === 'tea' ? teaPanel(item) : item.steps.length ? '<section class="panel"><h2>計時器</h2>' + timerHint +
@@ -216,7 +216,7 @@ function itemDetail(item) {
       const instruction = item.group === 'coffee' ? '注水至 ' + fmt.format(item.metrics[1] * [45/240,0.5,0.75,1][index]) +
         ' g' + (index === 3 ? '，等待滴濾完成' : '') : desc;
       return '<div id="timer-step-'+index+'" class="row step" tabindex="-1"><div><h3>' + escape(name) + '</h3><small>' + escape(instruction) +
-        '</small></div>' + stepTime(seconds) + timerLink(seconds,{route:'item/'+item.id,step:index},name) + '</div>';
+        '</small></div>' + stepTime(timeLabel(seconds)) + timerLink(seconds,{route:'item/'+item.id,step:index},name) + '</div>';
     }).join('') + '</section>' : '';
   const custom = state.custom.some(entry => entry.id === item.id);
   const edit = custom ? '<div class="panel row"><a class="button" href="#edit/' + item.group + '/' + item.id +
@@ -260,7 +260,7 @@ function timerPage() {
     label('小時',number('hours',Math.floor(seconds/3600),0,99)) +
     label('分鐘',number('minutes',Math.floor(seconds/60)%60,0,59)) +
     label('秒',number('seconds',seconds%60,0,59)) +
-    '</div><div class="row"><button class="primary">計時器</button></div></form></section>';
+    '</div><div class="row"><button class="primary">啟動計時器</button></div></form></section>';
 }
 function historyPage() {
   const date = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short'});
@@ -274,7 +274,7 @@ function settings() {
   return page('設定','','home') +
     '<section class="panel"><h2>iPhone 計時器</h2><p>使用已設定的 Life Lab Timer 捷徑。' +
     '捷徑收到秒數後啟動「時鐘」計時器，執行結束即開回 Life Lab。</p>' +
-    '<div class="row">'+timerLink(10,{route:'settings'},'測試','測試 10 秒')+'</div></section>' +
+    '<div class="row">'+timerLink(10,{route:'settings'},'','測試 10 秒')+'</div></section>' +
     '<section class="panel"><h2>備份與共享</h2><p>私人食譜、收藏和紀錄儲存在這部裝置。完整備份會包含這些資料，請自行保管。</p>' +
     '<div class="row"><button data-export="backup">匯出完整備份</button><button data-export="recipes">匯出私人食譜</button></div>' +
     '<form data-form="import">' + label('匯入 JSON 檔案','<input type="file" name="file" accept=".json,application/json" required>') +
