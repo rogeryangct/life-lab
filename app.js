@@ -111,9 +111,6 @@ const page = (title, desc='', back='') => '<div class="pagehead">' +
   (back ? '<a class="back" href="#' + attr(back) + '">‹ 返回</a>' : '') +
   '<h1>' + escape(title) + '</h1>' + (desc ? '<p class="muted">' + escape(desc) + '</p>' : '') + '</div>';
 const siriHint = '<p class="muted">留在這個畫面，對 Siri 說「設定 45 秒計時器」，把秒數換成你要的時間。</p>';
-const shortcutURL = seconds => 'shortcuts://run-shortcut?name=Life%20Lab%20Timer&input=text&text=' + seconds;
-const timerLink = seconds => '<a class="button" href="' + shortcutURL(seconds) +
-  '" aria-label="計時器，' + timeLabel(seconds) + '">計時器</a>';
 const stepTime = seconds => '<strong class="step-time">' + timeLabel(seconds) + '</strong>';
 
 
@@ -180,7 +177,7 @@ function teaPanel(item) {
     item.steps.map(([name,seconds],index) => {
       const done = progress.done.includes(index);
       if (done && progress.hide) return '';
-      return '<div class="step brew-step"><h3>'+escape(name)+'</h3>'+stepTime(seconds) + (done ? '' : timerLink(seconds)) +
+      return '<div class="step brew-step"><h3>'+escape(name)+'</h3>'+stepTime(seconds) +
         '<button type="button" data-tea-check="'+index+'" data-tea-id="'+attr(item.id)+'" aria-pressed="'+done+
         '" aria-label="'+escape(name+(done?'取消完成':'確認完成'))+'">'+(done?'✓ 已完成':'完成')+'</button></div>';
     }).join('') +
@@ -200,7 +197,7 @@ function itemDetail(item) {
       const instruction = item.group === 'coffee' ? '注水至 ' + fmt.format(item.metrics[1] * [45/240,0.5,0.75,1][index]) +
         ' g' + (index === 3 ? '，等待滴濾完成' : '') : desc;
       return '<div class="row step"><div><h3>' + escape(name) + '</h3><small>' + escape(instruction) +
-        '</small></div>' + stepTime(seconds) + timerLink(seconds) + '</div>';
+        '</small></div>' + stepTime(seconds) + '</div>';
     }).join('') + '</section>' : '';
   const custom = state.custom.some(entry => entry.id === item.id);
   const edit = custom ? '<div class="panel row"><a class="button" href="#edit/' + item.group + '/' + item.id +
@@ -237,10 +234,10 @@ function editor(group, item) {
     inputs + '<button class="primary">儲存</button></form></div>';
 }
 function timerPage() {
-  return page('計時器') + '<section class="panel">' + siriHint +
+  return page('計時器') + '<section class="panel">' +
     '<form data-form="timer"><div class="fields">' + label('小時',number('hours',0,0,99)) +
     label('分鐘',number('minutes',1,0,59)) + label('秒',number('seconds',0,0,59)) +
-    '</div><button class="primary">計時器</button></form></section>';
+    '</div><button class="primary">顯示 Siri 指令</button></form><p id="timer-command" role="status">對 Siri 說「設定 1 分鐘計時器」。</p></section>';
 }
 function historyPage() {
   const date = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short'});
@@ -372,7 +369,7 @@ screen.addEventListener('submit', async event => {
   if (kind === 'timer') {
     const seconds = 3600 * Number(read('hours')) + 60 * Number(read('minutes')) + Number(read('seconds'));
     if (!duration(seconds)) return notify('請設定至少 1 秒。');
-    location.href = shortcutURL(seconds);
+    screen.querySelector('#timer-command').textContent = '對 Siri 說「設定 ' + timeLabel(seconds) + '計時器」。';
     return;
   }
   if (kind === 'import') {
