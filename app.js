@@ -110,9 +110,28 @@ const timeLabel = seconds => seconds >= 3600 && seconds % 3600 === 0 ? seconds /
 const page = (title, desc='', back='') => '<div class="pagehead">' +
   (back ? '<a class="back" href="#' + attr(back) + '">‹ 返回</a>' : '') +
   '<h1>' + escape(title) + '</h1>' + (desc ? '<p class="muted">' + escape(desc) + '</p>' : '') + '</div>';
-const siriHint = '<p class="muted">留在這個畫面，對 Siri 說「設定 45 秒計時器」，把秒數換成你要的時間。</p>';
+const timerHint = '<p class="muted">透過 iPhone 原生計時器響鈴。捷徑執行後會開回這一頁。</p>';
 const stepTime = seconds => '<strong class="step-time">' + timeLabel(seconds) + '</strong>';
 
+function shortcutURL(seconds, {route, step, custom=false}) {
+  const returnURL = new URL(location.href);
+  returnURL.search = "";
+  returnURL.hash = "";
+  returnURL.searchParams.set('timer-page',route);
+  if (step !== undefined) returnURL.searchParams.set('timer-step',step);
+  if (custom) returnURL.searchParams.set('timer-seconds',seconds);
+  const params = {name:'Life Lab Timer', input:'text', text:seconds};
+  for (const outcome of ['success','cancel','error']) {
+    returnURL.searchParams.set('timer-return',outcome);
+    params['x-'+outcome] = returnURL.href;
+  }
+  const query = Object.entries(params).map(([key,value]) => key+'='+encodeURIComponent(value)).join('&');
+  return 'shortcuts://x-callback-url/run-shortcut?' + query;
+}
+function timerLink(seconds, destination, name, text='計時器') {
+  return '<a class="button primary timer-action" href="'+attr(shortcutURL(seconds,destination))+
+    '" aria-label="'+attr(name+'計時器，'+timeLabel(seconds))+'">'+escape(text)+'</a>';
+}
 
 function notify(message) {
   const notice = document.querySelector('#notice');
@@ -160,10 +179,11 @@ function timingInputs(item) {
   return '<div class="fields">' + item.steps.map(([title, seconds],i) =>
     label(title + '（秒）', number('step'+i, seconds))).join('') + '</div>';
 }
-function teaProgress(itemId){
-  const s=state.teaProgress?.[itemId],day=localDay();
-  const clean=v=>Array.isArray(v)?[...new Set(v.filter(n=>Number.isInteger(n)&&n>=0&&n<7))]:[];
-  return s?.day===day ? {day,done:clean(s.done),hide:s.hide!==false} : {day,done:[],hide:true};
+function teaProgress(itemId) {
+  const progress = state.teaProgress?.[itemId], day = localDay();
+  const done = progress?.day === day && Array.isArray(progress.done) ?
+    [...new Set(progress.done.filter(index => Number.isInteger(index) && index >= 0 && index < 7))] : [];
+  return {day,done};
 }
 function teaSave(itemId, progress) {
   return save({...state,teaProgress:{...state.teaProgress,[itemId]:progress}});
@@ -171,19 +191,18 @@ function teaSave(itemId, progress) {
 function teaPanel(item) {
   const progress = teaProgress(item.id);
   const count = progress.done.length;
-  return '<section class="panel"><div class="row spread"><h2>計時器</h2><span>已完成 '+count+' / 7</span></div>' +
-    siriHint + '<p class="muted">出湯後勾選完成。</p>' +
+  return '<section class="panel"><div class="row spread"><h2>計時器</h2><span role="status">已完成 '+count+' / 7</span></div>' +
+    '<p class="muted">點該泡的「計時器」，出湯後點「完成」。</p>' +
     '<progress max="7" value="'+count+'" aria-label="沖泡進度"></progress>' +
     item.steps.map(([name,seconds],index) => {
       const done = progress.done.includes(index);
-      if (done && progress.hide) return '';
-      return '<div class="step brew-step"><h3>'+escape(name)+'</h3>'+stepTime(seconds) +
+      return '<div id="timer-step-'+index+'" class="step brew-step" tabindex="-1">' +
+        '<div class="brew-label"><h3>'+escape(name)+'</h3>'+stepTime(seconds)+'</div>' +
+        timerLink(seconds,{route:'item/'+item.id,step:index},name) +
         '<button type="button" data-tea-check="'+index+'" data-tea-id="'+attr(item.id)+'" aria-pressed="'+done+
-        '" aria-label="'+escape(name+(done?'取消完成':'確認完成'))+'">'+(done?'✓ 已完成':'完成')+'</button></div>';
+        '" aria-label="'+escape(name+(done?'取消完成':'確認完成'))+'">'+(done?'已完成':'完成')+'</button></div>';
     }).join('') +
-    '<div class="row brew-actions">'+(count ? '<button type="button" data-tea-hide="'+attr(item.id)+'">'+
-    (progress.hide?'顯示已完成':'隱藏已完成')+'</button>' : '')+
-    '<button type="button" data-tea-reset="'+attr(item.id)+'">重新泡一壺</button></div></section>';
+    '<div class="row"><button type="button" data-tea-reset="'+attr(item.id)+'">重新泡一壺</button></div></section>';
 }
 function itemDetail(item) {
   const favorite = state.favorites.includes(item.id);
@@ -192,12 +211,12 @@ function itemDetail(item) {
     '<div class="metric"><small>' + fields[item.group][i].split('（')[0] + '</small><strong>' + value + ' ' + units[item.group][i] + '</strong></div>').join('') + '</div>' : '';
   const scaler = item.group === 'recipes' ? '<section class="panel"><h2>食材換算</h2>' +
     label('換算份數', number('scale',item.serves,0.1,100000,'any')) + '<div id="ingredients">' + ingredientRows(item,item.serves) + '</div></section>' : '';
-  const steps = item.group === 'tea' ? teaPanel(item) : item.steps.length ? '<section class="panel"><h2>計時器</h2>' + siriHint +
+  const steps = item.group === 'tea' ? teaPanel(item) : item.steps.length ? '<section class="panel"><h2>計時器</h2>' + timerHint +
     item.steps.map(([name,seconds,desc], index) => {
       const instruction = item.group === 'coffee' ? '注水至 ' + fmt.format(item.metrics[1] * [45/240,0.5,0.75,1][index]) +
         ' g' + (index === 3 ? '，等待滴濾完成' : '') : desc;
-      return '<div class="row step"><div><h3>' + escape(name) + '</h3><small>' + escape(instruction) +
-        '</small></div>' + stepTime(seconds) + '</div>';
+      return '<div id="timer-step-'+index+'" class="row step" tabindex="-1"><div><h3>' + escape(name) + '</h3><small>' + escape(instruction) +
+        '</small></div>' + stepTime(seconds) + timerLink(seconds,{route:'item/'+item.id,step:index},name) + '</div>';
     }).join('') + '</section>' : '';
   const custom = state.custom.some(entry => entry.id === item.id);
   const edit = custom ? '<div class="panel row"><a class="button" href="#edit/' + item.group + '/' + item.id +
@@ -233,11 +252,15 @@ function editor(group, item) {
     label('名稱','<input name="name" required maxlength="80" value="' + attr(template.name) + '">') +
     inputs + '<button class="primary">儲存</button></form></div>';
 }
+let customTimerSeconds = 60;
 function timerPage() {
-  return page('計時器') + '<section class="panel">' +
-    '<form data-form="timer"><div class="fields">' + label('小時',number('hours',0,0,99)) +
-    label('分鐘',number('minutes',1,0,59)) + label('秒',number('seconds',0,0,59)) +
-    '</div><button class="primary">顯示 Siri 指令</button></form><p id="timer-command" role="status">對 Siri 說「設定 1 分鐘計時器」。</p></section>';
+  const seconds = customTimerSeconds;
+  return page('計時器') + '<section class="panel">' + timerHint +
+    '<form data-form="timer"><div class="fields timer-fields">' +
+    label('小時',number('hours',Math.floor(seconds/3600),0,99)) +
+    label('分鐘',number('minutes',Math.floor(seconds/60)%60,0,59)) +
+    label('秒',number('seconds',seconds%60,0,59)) +
+    '</div><div class="row"><button class="primary">計時器</button></div></form></section>';
 }
 function historyPage() {
   const date = new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short'});
@@ -248,7 +271,10 @@ function historyPage() {
     '<p class="muted">目前沒有紀錄。</p>') + '</div>';
 }
 function settings() {
-  return page('設定','本機資料','home') +
+  return page('設定','','home') +
+    '<section class="panel"><h2>iPhone 計時器</h2><p>使用已設定的 Life Lab Timer 捷徑。' +
+    '捷徑收到秒數後啟動「時鐘」計時器，執行結束即開回 Life Lab。</p>' +
+    '<div class="row">'+timerLink(10,{route:'settings'},'測試','測試 10 秒')+'</div></section>' +
     '<section class="panel"><h2>備份與共享</h2><p>私人食譜、收藏和紀錄儲存在這部裝置。完整備份會包含這些資料，請自行保管。</p>' +
     '<div class="row"><button data-export="backup">匯出完整備份</button><button data-export="recipes">匯出私人食譜</button></div>' +
     '<form data-form="import">' + label('匯入 JSON 檔案','<input type="file" name="file" accept=".json,application/json" required>') +
@@ -312,14 +338,9 @@ screen.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
-  if ('teaHide' in data) {
-    const progress = teaProgress(data.teaHide);
-    if (teaSave(data.teaHide,{...progress,hide:!progress.hide})) render();
-    return;
-  }
   if ('teaReset' in data) {
     if (confirm('重新泡一壺？將清除今天這款茶的完成紀錄。') &&
-        teaSave(data.teaReset,{day:localDay(),done:[],hide:true})) render();
+        teaSave(data.teaReset,{day:localDay(),done:[]})) render();
     return;
   }
   if ('teaCheck' in data) {
@@ -327,7 +348,10 @@ screen.addEventListener('click', event => {
     if (item?.group !== 'tea' || !Number.isInteger(index) || !item.steps[index]) return;
     const progress = teaProgress(item.id);
     const done = progress.done.includes(index) ? progress.done.filter(n => n !== index) : [...progress.done,index];
-    if (teaSave(item.id,{...progress,done})) render();
+    if (teaSave(item.id,{...progress,done})) {
+      render();
+      screen.querySelector('[data-tea-check="'+index+'"]')?.focus({preventScroll:true});
+    }
     return;
   }
   if (data.export) return exportData(data.export);
@@ -369,7 +393,8 @@ screen.addEventListener('submit', async event => {
   if (kind === 'timer') {
     const seconds = 3600 * Number(read('hours')) + 60 * Number(read('minutes')) + Number(read('seconds'));
     if (!duration(seconds)) return notify('請設定至少 1 秒。');
-    screen.querySelector('#timer-command').textContent = '對 Siri 說「設定 ' + timeLabel(seconds) + '計時器」。';
+    customTimerSeconds = seconds;
+    location.href = shortcutURL(seconds,{route:'timer',custom:true});
     return;
   }
   if (kind === 'import') {
@@ -420,13 +445,43 @@ window.addEventListener('storage',event => {
     if (validate(data)) { state = migrateData(data); render(); }
   } catch {}
 });
+function readTimerReturn() {
+  const url = new URL(location.href);
+  const outcome = url.searchParams.get('timer-return');
+  if (!['success','cancel','error'].includes(outcome)) return null;
+  const route = url.searchParams.get('timer-page');
+  const step = url.searchParams.get('timer-step');
+  const seconds = Number(url.searchParams.get('timer-seconds'));
+  if (route === 'timer' && duration(seconds)) customTimerSeconds = seconds;
+  if (route === 'timer' || route === 'settings' || /^item\/[a-z0-9-]+$/.test(route ?? '')) url.hash = route;
+  for (const param of ['timer-return','timer-page','timer-step','timer-seconds','result','errorMessage']) {
+    url.searchParams.delete(param);
+  }
+  history.replaceState(history.state,'',url);
+  return {outcome,step};
+}
+function restoreTimerView() {
+  const returned = readTimerReturn();
+  if (!returned) return false;
+  render();
+  if (/^\d{1,2}$/.test(returned.step ?? '')) {
+    const row = document.getElementById('timer-step-'+returned.step);
+    if (row) {
+      row.scrollIntoView({block:'center'});
+      (row.querySelector('[data-tea-check]') || row).focus({preventScroll:true});
+    }
+  }
+  if (returned.outcome === 'cancel') notify('已取消捷徑。');
+  if (returned.outcome === 'error') notify('捷徑未完成。請確認 Life Lab Timer 後重試。');
+  return true;
+}
 function refreshTeaDay() {
   if (!document.hidden && renderedDay !== localDay() &&
       location.hash.startsWith('#item/') && get(location.hash.split('/')[1])?.group === 'tea') render();
 }
 document.addEventListener('visibilitychange',refreshTeaDay);
 setInterval(refreshTeaDay,60000);
-render();
+if (!restoreTimerView()) render();
 if (startupWarning) notify(startupWarning);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update().catch(()=>{})).catch(() => notify('離線快取尚未就緒，下次連線時請重新開啟。'));

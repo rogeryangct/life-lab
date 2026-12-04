@@ -13,9 +13,9 @@
 
 ## iPhone 計時器
 
-留在 Life Lab，對 Siri 說「設定 45 秒計時器」，並依畫面更換時間。iPhone 的原生計時器負責響鈴。泡茶時，出湯後逐泡點「完成」，進度會儲存在這部裝置，隔天重新計算。
+每泡點「計時器」，會把秒數交給已設定的 `Life Lab Timer`。捷徑以「時鐘」的「啟動計時器」動作開始倒數後結束，Life Lab 使用 Apple 的回呼網址開回該泡。出湯後點「完成」。需要確認捷徑時，可從「設定」測試 10 秒。iOS 決定以哪個視窗開啟回呼網址，可能會在 Safari 開啟同一頁。
 
-[Apple 系統計時器說明](https://support.apple.com/guide/iphone/set-timers-iph8241d6b2a/ios)
+[Apple 捷徑回呼網址說明](https://support.apple.com/guide/shortcuts/apdcd7f20a6f/ios)
 
 ## 私人資料
 
