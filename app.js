@@ -21,6 +21,7 @@ const presets = [
   ]},
   {id:'toast', group:'air', name:'氣炸厚片吐司', metrics:[1,0,180], notes:'厚片吐司 1 片，奶油 8 g。薄抹奶油，單層放入炸籃。時間依機型調整。', steps:[['第一面',180,'響鈴後翻面'],['第二面',120,'觀察上色情況，金黃即可取出']]},
   {id:'satay', group:'air', name:'沙嗲雞腿排', metrics:[2,0,190], notes:'去骨雞腿排 2 片、沙嗲醬 30 g、醬油 10 g。冷藏醃漬後單層放入炸籃，時間依雞肉厚度及機型調整。',steps:[['第一面',480,'響鈴後翻面'],['第二面',480,'響鈴後確認中心溫度達 74 °C']]},
+  {"id":"burdock","group":"air","name":"酥脆牛蒡絲（回烤）","metrics":[1,0,180],"recipeOnly":true,"notes":"食材：已裹粉油炸的牛蒡絲 1 份，不需再加油。\n\n氣炸溫度：180°C。\n常溫：3–4 分鐘；冷藏：4–5 分鐘；冷凍：7–9 分鐘。\n\n做法：\n1. 180°C 預熱 2 分鐘。\n2. 牛蒡絲單層攤平，避免堆疊。\n3. 氣炸至一半時搖晃炸籃。\n4. 若想更酥脆，可用 190°C 再烤 30–60 秒，注意不要焦黑。\n5. 取出散熱 1 分鐘。\n\n建議調味：白胡椒鹽、日式七味粉、海苔粉或少許咖哩粉。\n小技巧：冷藏牛蒡絲先用 180°C 烤 4 分鐘，再依酥脆程度調整。此配方適用已炸熟的牛蒡絲，不適用生牛蒡。","steps":[]},
   {id:'yogurt', group:'yogurt', name:'原味優格', metrics:[1000,50,42], notes:'使用已殺菌的鮮奶與含活菌的原味優格，依優格機或菌種說明操作。發酵完成後冷藏。',steps:[['發酵',28800,'維持設定溫度，完成後冷藏']]},
   {id:'strength', group:'fitness', name:'肌力訓練', steps:[['組間休息',90,'休息結束後開始下一組'],['訓練間隔',45,'自訂每組訓練時間']]}
 ];
@@ -219,7 +220,7 @@ function itemDetail(item) {
         '</small></div>' + stepTime(timeLabel(seconds)) + timerLink(seconds,{route:'item/'+item.id,step:index},name) + '</div>';
     }).join('') + '</section>' : '';
   const custom = state.custom.some(entry => entry.id === item.id);
-  const edit = custom ? '<div class="panel row"><a class="button" href="#edit/' + item.group + '/' + item.id +
+  const edit = item.recipeOnly ? '' : custom ? '<div class="panel row"><a class="button" href="#edit/' + item.group + '/' + item.id +
     '">編輯</a><button class="danger" data-delete="' + item.id + '">刪除</button></div>' :
     '<details class="panel"><summary>調整配方與計時</summary><form data-form="adjust" data-id="' + item.id + '">' +
     metricInputs(item) + timingInputs(item) + '<div class="row"><button class="primary">儲存調整</button><button type="button" data-reset="' +
