@@ -29,3 +29,29 @@ nav{position:fixed;z-index:5;left:50%;bottom:0;transform:translateX(-50%);displa
 .timer-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
 .step:focus-within{border-top-color:#657c68}
 .step-time{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.brew-step button[aria-pressed=true]{background:#d4e7cc;color:#23482e}
+.cookbook{display:grid;gap:16px;margin:auto;max-width:880px}
+.cookbook header{padding:clamp(18px,4vw,36px);background:#283f34;color:#fff9eb;border-radius:21px}
+.cookbook header small{color:#f4cc97;letter-spacing:.08em}
+.cookbook h1{font-size:clamp(1.85rem,6vw,3.8rem);margin:10px 0 21px;text-wrap:balance}
+.facts,.ranges{display:grid;grid-template-columns:1fr 1.2fr .8fr;text-align:center}
+.facts{border-top:1px solid #ffffff45;padding-top:14px}
+.facts>div+div{border-left:1px solid #ffffff45}
+.facts strong,.ranges b{display:block;font-size:clamp(1.08rem,4.6vw,1.55rem);overflow-wrap:anywhere}
+.ranges{grid-template-columns:repeat(3,1fr);padding:12px 0;color:#803e21;background:#f5e4ce;border-radius:15px}
+.columns{display:grid;gap:24px;padding:clamp(16px,3vw,32px);background:#fffdf7;border:1px solid var(--line);border-radius:18px}
+.columns h2{font-size:1.6rem;margin-bottom:8px}
+.prep{grid-template-columns:auto 1fr auto;align-items:center;gap:9px;min-height:48px;border-bottom:1px dashed var(--line);cursor:pointer}
+.prep input{margin:0;accent-color:var(--dark)}
+.prep input:checked~*{text-decoration:line-through;color:var(--muted)}
+.columns ol{list-style:none;padding:0;margin:0;counter-reset:step}
+.columns li{position:relative;padding:10px 0 12px 42px;line-height:1.75}
+.columns li:before{counter-increment:step;content:counter(step,decimal-leading-zero);position:absolute;left:0;top:10px;font:italic 1.45rem Georgia;color:#98512b}
+.columns li+li{border-top:1px solid var(--line)}
+.columns li .row{font-size:1.1rem;margin-bottom:3px}
+.columns strong{color:#8b4521}
+.cookbook aside{padding:14px 18px;background:#e9eddf;border-radius:14px}
+.cookbook aside b{display:block;margin-bottom:4px}
+@media(min-width:720px){.columns{grid-template-columns:2fr 3fr;gap:38px}}
+@media(max-width:365px){.brew-step button,.brew-step .timer-action{padding-inline:6px;font-size:.9rem}.brew-step{gap:4px}.brew-step h3{font-size:1rem}}

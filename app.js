@@ -3,7 +3,7 @@
 const categories = {
   tea: ['品茶時光', '七泡計時・茶葉管理', '♨', '#e5eadb'],
   coffee: ['手沖咖啡', '分段注水・風味紀錄', '☕︎', '#eee1d1'],
-  air: ['氣炸料理', '食譜・翻面提醒', '♧', '#f3dfce'],
+  air: ['氣炸料理', '溫度・時間・分步做法', '♧', '#f3dfce'],
   yogurt: ['自製優格', '配方・發酵時間', '♢', '#f1e7ce'],
   recipes: ['私人食譜', '食材比例・收藏', '▤', '#e9e3d9'],
   fitness: ['健身訓練', '組間休息・運動紀錄', '↟', '#dce8de']
@@ -19,9 +19,9 @@ const presets = [
     ['第三段',35,'注水至 180 g'],
     ['最後一段',55,'注水至 240 g，等待滴濾完成']
   ]},
-  {id:'toast', group:'air', name:'氣炸厚片吐司', metrics:[1,0,180], notes:'厚片吐司 1 片，奶油 8 g。薄抹奶油，單層放入炸籃。時間依機型調整。', steps:[['第一面',180,'響鈴後翻面'],['第二面',120,'觀察上色情況，金黃即可取出']]},
-  {id:'satay', group:'air', name:'沙嗲雞腿排', metrics:[2,0,190], notes:'去骨雞腿排 2 片、沙嗲醬 30 g、醬油 10 g。冷藏醃漬後單層放入炸籃，時間依雞肉厚度及機型調整。',steps:[['第一面',480,'響鈴後翻面'],['第二面',480,'響鈴後確認中心溫度達 74 °C']]},
-  {"id":"burdock","group":"air","name":"酥脆牛蒡絲（回烤）","metrics":[1,0,180],"recipeOnly":true,"notes":"食材：已裹粉油炸的牛蒡絲 1 份，不需再加油。\n\n氣炸溫度：180°C。\n常溫：3–4 分鐘；冷藏：4–5 分鐘；冷凍：7–9 分鐘。\n\n做法：\n1. 180°C 預熱 2 分鐘。\n2. 牛蒡絲單層攤平，避免堆疊。\n3. 氣炸至一半時搖晃炸籃。\n4. 若想更酥脆，可用 190°C 再烤 30–60 秒，注意不要焦黑。\n5. 取出散熱 1 分鐘。\n\n建議調味：白胡椒鹽、日式七味粉、海苔粉或少許咖哩粉。\n小技巧：冷藏牛蒡絲先用 180°C 烤 4 分鐘，再依酥脆程度調整。此配方適用已炸熟的牛蒡絲，不適用生牛蒡。","steps":[]},
+  {id:'toast', group:'air', name:'氣炸厚片吐司', metrics:[1,0,180], steps:[['第一面',180,'翻面'],['第二面',120,'金黃即可取出']]},
+  {id:'satay', group:'air', name:'沙嗲雞腿排', metrics:[2,0,190], steps:[['第一面',480,'翻面'],['第二面',480,'確認中心溫度達 74 °C']]},
+  {id:'burdock', group:'air', name:'酥脆牛蒡絲（回烤）', metrics:[1,0,180], steps:[]},
   {id:'yogurt', group:'yogurt', name:'原味優格', metrics:[1000,50,42], notes:'使用已殺菌的鮮奶與含活菌的原味優格，依優格機或菌種說明操作。發酵完成後冷藏。',steps:[['發酵',28800,'維持設定溫度，完成後冷藏']]},
   {id:'strength', group:'fitness', name:'肌力訓練', steps:[['組間休息',90,'休息結束後開始下一組'],['訓練間隔',45,'自訂每組訓練時間']]}
 ];
@@ -162,7 +162,7 @@ function itemList(items, empty) {
   return items.length ? '<div class="grid">' + items.map(item =>
     '<a class="tile" href="#item/' + attr(item.id) + '"><span class="glyph" aria-hidden="true" style="--shade:' +
     categories[item.group][3] + '">' + categories[item.group][2] + '</span><h3>' + escape(item.name) +
-    '</h3><p>' + categories[item.group][0] + '</p></a>').join('') + '</div>' : '<div class="panel muted">' + empty + '</div>';
+    '</h3><p>' + (item.group==='air' ? item.metrics[2]+'°C ・ '+airTime(item) : categories[item.group][0]) + '</p></a>').join('') + '</div>' : '<div class="panel muted">' + empty + '</div>';
 }
 function category(group) {
   const add = group === 'tea' || group === 'recipes';
@@ -193,7 +193,7 @@ function teaPanel(item) {
   const progress = teaProgress(item.id);
   const count = progress.done.length;
   return '<section class="panel"><div class="row spread"><h2>計時器</h2><span role="status">已完成 '+count+' / 7</span></div>' +
-    '<p class="muted">秒數可依濃淡調整。出湯後點「完成」。</p>' +
+    '<p class="muted">捷徑啟動成功後會自動標記已完成。點「已完成」可取消標記。</p>' +
     '<progress max="7" value="'+count+'" aria-label="沖泡進度"></progress>' +
     item.steps.map(([name,seconds],index) => {
       const done = progress.done.includes(index);
@@ -205,8 +205,55 @@ function teaPanel(item) {
     }).join('') +
     '<div class="row"><button type="button" data-tea-reset="'+attr(item.id)+'">重新泡一壺</button></div></section>';
 }
+const airRecipes = {
+  toast: {
+    ingredients:[['厚片吐司',1,'片'],['奶油',8,'g']],
+    method:[['薄抹奶油','將奶油均勻抹在吐司上，單層放入炸籃。'],
+      ['烤第一面','烤至表面微微上色，再翻面。'],['烤第二面','表面金黃即可取出。']],
+    tip:'各機型火力不同，第二面提早查看，避免邊緣烤焦。'
+  },
+  satay: {
+    ingredients:[['去骨雞腿排',2,'片'],['沙嗲醬',30,'g'],['醬油',10,'g']],
+    method:[['拌醬冷藏','沙嗲醬與醬油拌勻，抹在雞腿排兩面，放入冰箱冷藏醃漬。'],
+      ['烤第一面','雞腿排單層放入炸籃，烤完翻面。'],['烤第二面','用食品溫度計確認雞肉最厚處達 74°C，未達溫度就繼續加熱。']],
+    tip:'雞腿排厚度會影響熟成時間。份量多時分批烤，讓熱風能均勻流通。'
+  },
+  burdock: {
+    ingredients:[['已裹粉炸熟的牛蒡絲',1,'份']],
+    ranges:[['常溫','3–4'],['冷藏','4–5'],['冷凍','7–9']],
+    method:[['預熱炸鍋','以 180°C 預熱 2 分鐘。'],['攤平牛蒡絲','單層鋪開，不需再加油。'],
+      ['回烤至酥脆','依上表選擇時間，烤到一半搖晃炸籃。冷藏的先烤 4 分鐘再檢查。'],
+      ['調整脆度','想再酥一點，可用 190°C 加烤 30–60 秒，留意別烤焦。'],
+      ['散熱調味','取出散熱 1 分鐘，再撒白胡椒鹽、七味粉、海苔粉或少許咖哩粉。']],
+    tip:'這份回烤配方只適用於已炸熟的牛蒡絲。生牛蒡需要另外處理。'
+  }
+};
+function airTime(item) {
+  return airRecipes[item.id].ranges ? '3–9 分鐘' : timeLabel(item.steps.reduce((sum,s)=>sum+s[1],0));
+}
+function airDetail(item, favorite) {
+  const {ingredients,method,tip,ranges} = airRecipes[item.id];
+  const servings = item.metrics[0];
+  const ratio = servings / presets.find(p=>p.id===item.id).metrics[0];
+  return `<article class="cookbook">
+    <div class="row spread"><a class="back" href="#air">‹ 氣炸料理</a>
+    <button data-favorite="${item.id}" aria-pressed="${favorite}">${favorite?'★ 已收藏':'☆ 加入收藏'}</button></div>
+    <header><small>R &amp; A　 /　AIR FRYER</small><h1>${escape(item.name)}</h1>
+    <div class="facts">${[['氣炸溫度',item.metrics[2]+'°C'],['每批'+(ranges?'回烤':'氣炸'),airTime(item)],['份量',servings+' 份']].map(([label,v])=>
+      `<div><small>${label}</small><strong>${v}</strong></div>`).join('')}</div></header>
+    ${ranges?`<div class="ranges">${ranges.map(([kind,v])=>`<div>${kind}<b>${v} 分鐘</b></div>`).join('')}</div>`:''}
+    <div class="columns"><section><h2>食材</h2>${ingredients.map(([name,n,unit])=>
+      `<label class="prep"><input type="checkbox"><span>${name}</span><b>${fmt.format(n*ratio)} ${unit}</b></label>`).join('')}</section>
+    <section><h2>做法</h2><ol>${method.map(([title,desc],i)=>
+      `<li><div class="row spread"><b>${title}</b>${item.steps[i-1]?`<strong>${timeLabel(item.steps[i-1][1])}</strong>`:''}</div>${desc}</li>`).join('')}</ol></section></div>
+    <aside><b>料理筆記</b>${tip}</aside>
+    ${ranges?'':`<details class="panel"><summary>調整份量、溫度與烘烤時間</summary>
+    <form data-form="adjust" data-id="${item.id}">${metricInputs(item)}${timingInputs(item)}
+    <div class="row"><button class="primary">儲存調整</button><button type="button" data-reset="${item.id}">還原預設</button></div></form></details>`}</article>`;
+}
 function itemDetail(item) {
   const favorite = state.favorites.includes(item.id);
+  if (item.group === 'air') return airDetail(item,favorite);
   const units = {tea:['g','g','°C'],coffee:['g','g','°C'],air:['份','','°C'],yogurt:['g','g','°C']};
   const metrics = item.metrics ? '<div class="details">' + item.metrics.map((value,i) => item.group === 'air' && i === 1 ? '' :
     '<div class="metric"><small>' + (item.group === 'tea' ? ['茶葉','每泡水量','各泡水溫'][i] : fields[item.group][i].split('（')[0]) + '</small><strong>' + value + ' ' + units[item.group][i] + '</strong></div>').join('') + '</div>' : '';
@@ -220,7 +267,7 @@ function itemDetail(item) {
         '</small></div>' + stepTime(timeLabel(seconds)) + timerLink(seconds,{route:'item/'+item.id,step:index},name) + '</div>';
     }).join('') + '</section>' : '';
   const custom = state.custom.some(entry => entry.id === item.id);
-  const edit = item.recipeOnly ? '' : custom ? '<div class="panel row"><a class="button" href="#edit/' + item.group + '/' + item.id +
+  const edit = custom ? '<div class="panel row"><a class="button" href="#edit/' + item.group + '/' + item.id +
     '">編輯</a><button class="danger" data-delete="' + item.id + '">刪除</button></div>' :
     '<details class="panel"><summary>調整配方與計時</summary><form data-form="adjust" data-id="' + item.id + '">' +
     metricInputs(item) + timingInputs(item) + '<div class="row"><button class="primary">儲存調整</button><button type="button" data-reset="' +
@@ -292,7 +339,11 @@ function render() {
   else if (route === 'edit' && ['recipes','tea'].includes(key) &&
       (!itemId || (item?.group === key && state.custom.some(entry => entry.id === itemId)))) screen.innerHTML = editor(key,item);
   else screen.innerHTML = page('找不到頁面','','home');
-  const selected = Object.hasOwn(categories,route) || ['item','edit'].includes(route) ? 'home' : route;
+  const air = route === 'air' || item?.group === 'air';
+  const second = document.querySelector('#nav a:nth-child(2)');
+  second.href = air ? '#air' : '#timer';
+  second.innerHTML = air ? '<span aria-hidden="true">▤</span>氣炸料理' : '<span aria-hidden="true">◷</span>啟動計時器';
+  const selected = air ? 'air' : Object.hasOwn(categories,route) || ['item','edit'].includes(route) ? 'home' : route;
   for (const link of document.querySelectorAll('nav a')) {
     if (link.hash === '#' + selected) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
@@ -459,11 +510,19 @@ function readTimerReturn() {
     url.searchParams.delete(param);
   }
   history.replaceState(history.state,'',url);
-  return {outcome,step};
+  return {outcome,step,route};
 }
 function restoreTimerView() {
   const returned = readTimerReturn();
   if (!returned) return false;
+  if (returned.outcome === 'success' && /^item\/[a-z0-9-]+$/.test(returned.route) && /^[0-6]$/.test(returned.step)) {
+    const tea = get(returned.route.slice(5));
+    if (tea?.group === 'tea') {
+      const progress = teaProgress(tea.id);
+      const index = Number(returned.step);
+      if (!progress.done.includes(index)) teaSave(tea.id,{...progress,done:[...progress.done,index]});
+    }
+  }
   render();
   if (/^\d{1,2}$/.test(returned.step ?? '')) {
     const row = document.getElementById('timer-step-'+returned.step);
