@@ -225,7 +225,8 @@ const recipeCards = {
     summary:'10–15 分鐘', yieldText:'1 批',
     ingredients:[['帶皮地瓜','大小相近'],['高壓鍋用水','1.5–2 杯']],
     method:[sweetPrep,['架高蒸煮','鍋底加水，放上蒸架，將地瓜交錯疊放在架上。'],
-      ['高壓蒸熟','中小型地瓜蒸 12–15 分鐘，大型蒸 18–20 分鐘。'],
+      ['高壓蒸熟','瓦斯爐用高壓鍋達到工作壓力後，依地瓜大小點選時間，啟動 iPhone 原生倒數。',null,
+        [['中小型',[720,900]],['大型',[1080,1200]]]],
       ['自然洩壓','讓高壓鍋自然洩壓，確認完全洩壓後再開蓋。'],
       ['高溫烤出蜜','移入氣炸鍋，以 200°C 烤至表皮出蜜。','10–15 分鐘']],
     tip:'上方時間只計最後的氣炸階段。備餐時另留升壓、蒸煮和自然洩壓的時間。',
@@ -287,6 +288,16 @@ function airTime(item) {
   if (recipeCards[item.id].summary) return recipeCards[item.id].summary;
   return recipeCards[item.id].ranges ? '3–9 分鐘' : timeLabel(item.steps.reduce((sum,s)=>sum+s[1],0));
 }
+function recipeStep(item, [title,desc,durationText,timers], index) {
+  const time = durationText || (item.steps[index-1] && timeLabel(item.steps[index-1][1]));
+  const controls = timers ? timers.map(([label, options]) =>
+    `<div class="cook-timers" role="group" aria-label="${escape(label)}">
+      <span>${escape(label)}</span>
+      ${options.map(seconds => timerLink(seconds,{route:'item/'+item.id,step:index},'',timeLabel(seconds))).join('')}
+    </div>`).join('') : '';
+  return `<li${timers ? ' id="timer-step-'+index+'" tabindex="-1"' : ''}>
+    <div class="row spread"><b>${title}</b>${time ? `<strong>${time}</strong>` : ''}</div>${desc}${controls}</li>`;
+}
 function recipeDetail(item, favorite) {
   const {ingredients,method,tip,ranges,facts,fixes,related,yieldText} = recipeCards[item.id];
   const tea = item.group === 'tea';
@@ -301,8 +312,7 @@ function recipeDetail(item, favorite) {
     ${ranges?`<div class="ranges">${ranges.map(([kind,v])=>`<div>${kind}<b>${v} 分鐘</b></div>`).join('')}</div>`:''}
     <div class="columns"><section><h2>食材</h2>${ingredients.map(([name,n,unit])=>
       `<label class="prep"><input type="checkbox"><span>${name}</span><b>${typeof n==='string'?n:fmt.format(n*ratio)+' '+unit}</b></label>`).join('')}</section>
-    <section><h2>做法</h2><ol>${method.map(([title,desc,durationText],i)=>
-      `<li><div class="row spread"><b>${title}</b>${durationText || item.steps[i-1]?`<strong>${durationText || timeLabel(item.steps[i-1][1])}</strong>`:''}</div>${desc}</li>`).join('')}</ol></section></div>
+    <section><h2>做法</h2><ol>${method.map((step,i)=>recipeStep(item,step,i)).join('')}</ol></section></div>
     <aside><b>料理筆記</b>${tip}</aside>
     ${fixes?`<details class="panel"><summary>打泡常見問題與修正</summary>${fixes.map(([q,a])=>`<p><b>${q}</b><br>${a}</p>`).join('')}</details>`:''}
     ${related?`<a class="button" href="#item/${related[0]}">${related[1]} →</a>`:''}

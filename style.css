@@ -55,3 +55,6 @@ nav{position:fixed;z-index:5;left:50%;bottom:0;transform:translateX(-50%);displa
 .cookbook aside b{display:block;margin-bottom:4px}
 @media(min-width:720px){.columns{grid-template-columns:2fr 3fr;gap:38px}}
 @media(max-width:365px){.brew-step button,.brew-step .timer-action{padding-inline:6px;font-size:.9rem}.brew-step{gap:4px}.brew-step h3{font-size:1rem}}
+.cook-timers{display:grid;grid-template-columns:minmax(3em,1fr) repeat(2,minmax(0,1.25fr));align-items:center;gap:6px;margin-top:10px;font-weight:650}
+.cook-timers .timer-action{padding:7px 2px;font-size:.95rem;font-variant-numeric:tabular-nums}
+@media(max-width:360px){.cook-timers{margin-left:-36px}}
