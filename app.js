@@ -1,7 +1,7 @@
 'use strict';
 
 const categories = {
-  tea: ['品茶時光', '七泡計時・茶葉管理', '♨', '#e5eadb'],
+  tea: ['品茶時光', '分泡計時・抹茶', '♨', '#e5eadb'],
   coffee: ['手沖咖啡', '分段注水・風味紀錄', '☕︎', '#eee1d1'],
   air: ['氣炸料理', '溫度・時間・分步做法', '♧', '#f3dfce'],
   yogurt: ['自製優格', '配方・發酵時間', '♢', '#f1e7ce'],
@@ -10,7 +10,13 @@ const categories = {
 };
 const teaSteps = times => times.map((seconds, index) => ['第' + '一二三四五六七'[index] + '泡', seconds, '計時結束後出湯']);
 const presets = [
+  {id:'chicken-breast',group:'air',name:'優格嫩雞胸',metrics:[1,0,180],steps:[]},
+  {id:'sweet-potato',group:'air',name:'低溫慢烤地瓜',metrics:[1,0,160],steps:[]},
+  {id:'honey-potato',group:'air',name:'先蒸後烤蜜地瓜',metrics:[1,0,200],steps:[]},
   {id:'tianchi', group:'tea', name:'天池高山茶', metrics:[6,150,95], steps:teaSteps([60,50,60,80,110,140,170])},
+  {id:'jinxuan',group:'tea',name:'金萱',metrics:[3,150,85],steps:teaSteps([45,45,70,90,120,180])},
+  {id:'matcha',group:'tea',name:'鏡面抹茶',steps:[]},
+  {id:'matcha-latte',group:'tea',name:'抹茶拿鐵',steps:[]},
   {id:'oolong', group:'tea', name:'阿里山烏龍', metrics:[6,150,92], steps:teaSteps([40,50,60,70,80,90,100])},
   {id:'hongyu', group:'tea', name:'台茶 18 號紅玉', metrics:[5,150,90], steps:teaSteps([40,30,45,60,75,90,105])},
   {id:'pour', group:'coffee', name:'V60 日常手沖', metrics:[15,240,92], steps:[
@@ -162,7 +168,7 @@ function itemList(items, empty) {
   return items.length ? '<div class="grid">' + items.map(item =>
     '<a class="tile" href="#item/' + attr(item.id) + '"><span class="glyph" aria-hidden="true" style="--shade:' +
     categories[item.group][3] + '">' + categories[item.group][2] + '</span><h3>' + escape(item.name) +
-    '</h3><p>' + (item.group==='air' ? item.metrics[2]+'°C ・ '+airTime(item) : categories[item.group][0]) + '</p></a>').join('') + '</div>' : '<div class="panel muted">' + empty + '</div>';
+    '</h3><p>' + (item.group==='air' ? item.metrics[2]+'°C ・ '+airTime(item) : recipeCards[item.id]?.facts ? '抹茶 ・ '+recipeCards[item.id].facts[2][1] : categories[item.group][0]) + '</p></a>').join('') + '</div>' : '<div class="panel muted">' + empty + '</div>';
 }
 function category(group) {
   const add = group === 'tea' || group === 'recipes';
@@ -174,7 +180,7 @@ function category(group) {
 function metricInputs(item) {
   if (!item.metrics) return '';
   return '<div class="fields">' + item.metrics.map((value,i) => item.group === 'air' && i === 1 ? '' :
-    label(fields[item.group][i], number('metric'+i, value, 0.1, 100000, 'any'))).join('') + '</div>';
+    label(item.id==="jinxuan" && i===1?"水量（ml）":fields[item.group][i], number('metric'+i, value, 0.1, 100000, 'any'))).join('') + '</div>';
 }
 function timingInputs(item) {
   return '<div class="fields">' + item.steps.map(([title, seconds],i) =>
@@ -183,7 +189,7 @@ function timingInputs(item) {
 function teaProgress(itemId) {
   const progress = state.teaProgress?.[itemId], day = localDay();
   const done = progress?.day === day && Array.isArray(progress.done) ?
-    [...new Set(progress.done.filter(index => Number.isInteger(index) && index >= 0 && index < 7))] : [];
+    [...new Set(progress.done.filter(index => Number.isInteger(index) && index >= 0 && index < get(itemId).steps.length))] : [];
   return {day,done};
 }
 function teaSave(itemId, progress) {
@@ -192,9 +198,9 @@ function teaSave(itemId, progress) {
 function teaPanel(item) {
   const progress = teaProgress(item.id);
   const count = progress.done.length;
-  return '<section class="panel"><div class="row spread"><h2>計時器</h2><span role="status">已完成 '+count+' / 7</span></div>' +
+  return '<section class="panel"><div class="row spread"><h2>計時器</h2><span role="status">已完成 '+count+' / '+item.steps.length+'</span></div>' +
     '<p class="muted">捷徑啟動成功後會自動標記已完成。點「已完成」可取消標記。</p>' +
-    '<progress max="7" value="'+count+'" aria-label="沖泡進度"></progress>' +
+    '<progress max="'+item.steps.length+'" value="'+count+'" aria-label="沖泡進度"></progress>' +
     item.steps.map(([name,seconds],index) => {
       const done = progress.done.includes(index);
       return '<div id="timer-step-'+index+'" class="step brew-step" tabindex="-1">' +
@@ -205,7 +211,56 @@ function teaPanel(item) {
     }).join('') +
     '<div class="row"><button type="button" data-tea-reset="'+attr(item.id)+'">重新泡一壺</button></div></section>';
 }
-const airRecipes = {
+const sweetPrep = ['刷洗分批','用刷子洗掉泥沙，保留外皮。大小相近的地瓜一起烤，避免小顆先熟透。'];
+const matchaPrep = ['過篩調膏','把抹茶粉篩入寬口杯或小碗。從熱水中取 10–15 ml，用小湯匙或關機的奶泡器拌成無顆粒的濃膏。'];
+const recipeCards = {
+  'sweet-potato': {
+    summary:'40–60 分鐘', yieldText:'1 批',
+    ingredients:[['帶皮地瓜','大小相近']],
+    method:[sweetPrep,['低溫慢烤','洗淨後直接放入氣炸鍋，以 160°C 烤至中心鬆軟。','40–60 分鐘']],
+    tip:'這個做法不需高壓鍋。地瓜較小時，可從第 40 分鐘開始確認熟度。',
+    related:['honey-potato','改用高壓鍋先蒸再烤']
+  },
+  'honey-potato': {
+    summary:'10–15 分鐘', yieldText:'1 批',
+    ingredients:[['帶皮地瓜','大小相近'],['高壓鍋用水','1.5–2 杯']],
+    method:[sweetPrep,['架高蒸煮','鍋底加水，放上蒸架，將地瓜交錯疊放在架上。'],
+      ['高壓蒸熟','中小型地瓜蒸 12–15 分鐘，大型蒸 18–20 分鐘。'],
+      ['自然洩壓','讓高壓鍋自然洩壓，確認完全洩壓後再開蓋。'],
+      ['高溫烤出蜜','移入氣炸鍋，以 200°C 烤至表皮出蜜。','10–15 分鐘']],
+    tip:'上方時間只計最後的氣炸階段。備餐時另留升壓、蒸煮和自然洩壓的時間。',
+    related:['sweet-potato','直接用氣炸鍋低溫慢烤']
+  },
+  'chicken-breast': {
+    summary:'13–15 分鐘', yieldText:'1 片',
+    ingredients:[['雞胸肉','250–300 g'],['鹽','½ 小匙'],['糖','⅓ 小匙'],['黑胡椒','適量'],['蒜粉或蒜泥','適量'],['橄欖油','1 小匙'],['醬油','1 小匙'],['米酒（可省略）','1 小匙'],['優格（可換美乃滋 1 小匙）','1 大匙']],
+    method:[['拍成均勻厚度','用肉槌或刀背將較厚的一端拍薄，整片約 1.5–2 公分厚。'],
+      ['冷藏醃漬','抹勻所有調味料，冷藏醃 20–30 分鐘。時間充裕可醃 2–8 小時。'],
+      ['烤第一面','氣炸鍋預熱至 180°C，放入雞胸。','8 分鐘'],
+      ['翻面續烤','維持 180°C，依厚度調整。用食品溫度計確認最厚處達 74°C，未達就繼續加熱。','5–7 分鐘'],
+      ['靜置再切','出鍋後稍等再切片，留住肉汁。','5 分鐘']],
+    tip:'優格能讓雞胸更嫩。沒有優格時，用美乃滋替代，兩者擇一即可。'
+  },
+  matcha: {
+    facts:[['水溫','75–80°C'],['熱水','60–70 ml'],['抹茶','2 g']],
+    ingredients:[['抹茶粉','2 g'],['熱水','60–70 ml']],
+    method:[['準備工具','準備電動奶泡器和細網濾茶器。2 g 抹茶約為 1 茶匙或茶杓 2 杓。'],matchaPrep,
+      ['補足熱水','倒入剩下的熱水，總水量為 60–70 ml。'],
+      ['斜放打出細泡','發泡頭略低於液面，斜放短打，避免插到杯底。','10–15 秒'],
+      ['沉低整理泡面','最後 3–5 秒把發泡頭稍微放低，只攪動茶液，避免捲入更多空氣。'],
+      ['靜置消泡','等大泡破掉，表面會更平整、有光澤。','10–20 秒']],
+    tip:'入門抹茶想喝得更濃，可改用 2.5 g 粉、60 ml 熱水（75–80°C）。先調膏，打 12 秒，再沉低攪拌 5 秒。',
+    fixes:[['大泡太多','發泡頭太靠近表面或打太久。縮短到 10 秒，最後沉低攪拌。'],['像奶泡，沒有光澤','捲入太多空氣，讓泡層薄而細。'],['有顆粒','粉未過篩或起初水太少。過篩後先調成膏。'],['顏色暗、味道苦','水溫太高，降到 75–80°C。'],['泡沫很快消失','可能與粉量或品質有關，試用 2.5 g 粉搭配 60 ml 水。']],
+    related:['matcha-latte','改做抹茶拿鐵']
+  },
+  'matcha-latte': {
+    facts:[['水溫','75–80°C'],['熱水','40 ml'],['抹茶','3 g']],
+    ingredients:[['抹茶粉','3 g'],['熱水','40 ml'],['牛奶','依喜好']],
+    method:[matchaPrep,['打濃抹茶液','加入剩下的熱水，總水量 40 ml。用電動奶泡器打到細緻。'],['倒入牛奶','將濃抹茶液倒入牛奶，依喜好調整濃淡。']],
+    tip:'抹茶粉直接加進牛奶容易結塊，先用熱水調勻更容易做出細緻口感。',
+    related:['matcha','查看鏡面抹茶與打泡技巧']
+  },
+
   toast: {
     ingredients:[['厚片吐司',1,'片'],['奶油',8,'g']],
     method:[['薄抹奶油','將奶油均勻抹在吐司上，單層放入炸籃。'],
@@ -229,32 +284,36 @@ const airRecipes = {
   }
 };
 function airTime(item) {
-  return airRecipes[item.id].ranges ? '3–9 分鐘' : timeLabel(item.steps.reduce((sum,s)=>sum+s[1],0));
+  if (recipeCards[item.id].summary) return recipeCards[item.id].summary;
+  return recipeCards[item.id].ranges ? '3–9 分鐘' : timeLabel(item.steps.reduce((sum,s)=>sum+s[1],0));
 }
-function airDetail(item, favorite) {
-  const {ingredients,method,tip,ranges} = airRecipes[item.id];
-  const servings = item.metrics[0];
-  const ratio = servings / presets.find(p=>p.id===item.id).metrics[0];
+function recipeDetail(item, favorite) {
+  const {ingredients,method,tip,ranges,facts,fixes,related,yieldText} = recipeCards[item.id];
+  const tea = item.group === 'tea';
+  const servings = item.metrics?.[0];
+  const ratio = tea ? 1 : servings / presets.find(p=>p.id===item.id).metrics[0];
   return `<article class="cookbook">
-    <div class="row spread"><a class="back" href="#air">‹ 氣炸料理</a>
+    <div class="row spread"><a class="back" href="#${item.group}">‹ ${categories[item.group][0]}</a>
     <button data-favorite="${item.id}" aria-pressed="${favorite}">${favorite?'★ 已收藏':'☆ 加入收藏'}</button></div>
-    <header><small>R &amp; A　 /　AIR FRYER</small><h1>${escape(item.name)}</h1>
-    <div class="facts">${[['氣炸溫度',item.metrics[2]+'°C'],['每批'+(ranges?'回烤':'氣炸'),airTime(item)],['份量',servings+' 份']].map(([label,v])=>
+    <header><small>R &amp; A　 /　${tea?'MATCHA':'AIR FRYER'}</small><h1>${escape(item.name)}</h1>
+    <div class="facts">${(facts || [['氣炸溫度',item.metrics[2]+'°C'],['每批'+(ranges?'回烤':'氣炸'),airTime(item)],['份量',yieldText || servings+' 份']]).map(([label,v])=>
       `<div><small>${label}</small><strong>${v}</strong></div>`).join('')}</div></header>
     ${ranges?`<div class="ranges">${ranges.map(([kind,v])=>`<div>${kind}<b>${v} 分鐘</b></div>`).join('')}</div>`:''}
     <div class="columns"><section><h2>食材</h2>${ingredients.map(([name,n,unit])=>
-      `<label class="prep"><input type="checkbox"><span>${name}</span><b>${fmt.format(n*ratio)} ${unit}</b></label>`).join('')}</section>
-    <section><h2>做法</h2><ol>${method.map(([title,desc],i)=>
-      `<li><div class="row spread"><b>${title}</b>${item.steps[i-1]?`<strong>${timeLabel(item.steps[i-1][1])}</strong>`:''}</div>${desc}</li>`).join('')}</ol></section></div>
+      `<label class="prep"><input type="checkbox"><span>${name}</span><b>${typeof n==='string'?n:fmt.format(n*ratio)+' '+unit}</b></label>`).join('')}</section>
+    <section><h2>做法</h2><ol>${method.map(([title,desc,durationText],i)=>
+      `<li><div class="row spread"><b>${title}</b>${durationText || item.steps[i-1]?`<strong>${durationText || timeLabel(item.steps[i-1][1])}</strong>`:''}</div>${desc}</li>`).join('')}</ol></section></div>
     <aside><b>料理筆記</b>${tip}</aside>
-    ${ranges?'':`<details class="panel"><summary>調整份量、溫度與烘烤時間</summary>
+    ${fixes?`<details class="panel"><summary>打泡常見問題與修正</summary>${fixes.map(([q,a])=>`<p><b>${q}</b><br>${a}</p>`).join('')}</details>`:''}
+    ${related?`<a class="button" href="#item/${related[0]}">${related[1]} →</a>`:''}
+    ${!item.steps.length?'':`<details class="panel"><summary>調整份量、溫度與烘烤時間</summary>
     <form data-form="adjust" data-id="${item.id}">${metricInputs(item)}${timingInputs(item)}
     <div class="row"><button class="primary">儲存調整</button><button type="button" data-reset="${item.id}">還原預設</button></div></form></details>`}</article>`;
 }
 function itemDetail(item) {
   const favorite = state.favorites.includes(item.id);
-  if (item.group === 'air') return airDetail(item,favorite);
-  const units = {tea:['g','g','°C'],coffee:['g','g','°C'],air:['份','','°C'],yogurt:['g','g','°C']};
+  if (Object.hasOwn(recipeCards,item.id)) return recipeDetail(item,favorite);
+  const units = {tea:['g',item.id==='jinxuan'?'ml':'g','°C'],coffee:['g','g','°C'],air:['份','','°C'],yogurt:['g','g','°C']};
   const metrics = item.metrics ? '<div class="details">' + item.metrics.map((value,i) => item.group === 'air' && i === 1 ? '' :
     '<div class="metric"><small>' + (item.group === 'tea' ? ['茶葉','每泡水量','各泡水溫'][i] : fields[item.group][i].split('（')[0]) + '</small><strong>' + value + ' ' + units[item.group][i] + '</strong></div>').join('') + '</div>' : '';
   const scaler = item.group === 'recipes' ? '<section class="panel"><h2>食材換算</h2>' +
@@ -288,7 +347,7 @@ function ingredientRows(item, serves) {
 }
 function editor(group, item) {
   const tea = group === 'tea';
-  const template = item || (tea ? {...presets[0], name:''} : {name:'', serves:2, ingredients:[], notes:'', steps:[]});
+  const template = item || (tea ? {...presets.find(p=>p.id==='tianchi'), name:''} : {name:'', serves:2, ingredients:[], notes:'', steps:[]});
   const inputs = tea ? metricInputs(template) + timingInputs(template) :
     '<div class="fields">' + label('基準份數',number('serves',template.serves,0.1,100000,'any')) +
     label('選填計時（秒）',number('seconds',template.steps[0]?.[1] || 0,0)) + '</div>' +
@@ -464,8 +523,8 @@ screen.addEventListener('submit', async event => {
     if (!read('name')) return notify('請輸入名稱。');
     const edited = {id:item?.id || id(),group,name:read('name')};
     if (group === 'tea') {
-      edited.metrics = readMetrics(item || presets[0]);
-      edited.steps = readSteps(item || presets[0]);
+      edited.metrics = readMetrics(item || presets.find(p=>p.id==='tianchi'));
+      edited.steps = readSteps(item || presets.find(p=>p.id==='tianchi'));
     } else {
       edited.serves = Number(read('serves'));
       edited.notes = read('notes');
@@ -517,7 +576,7 @@ function restoreTimerView() {
   if (!returned) return false;
   if (returned.outcome === 'success' && /^item\/[a-z0-9-]+$/.test(returned.route) && /^[0-6]$/.test(returned.step)) {
     const tea = get(returned.route.slice(5));
-    if (tea?.group === 'tea') {
+    if (tea?.group === 'tea' && tea.steps[Number(returned.step)]) {
       const progress = teaProgress(tea.id);
       const index = Number(returned.step);
       if (!progress.done.includes(index)) teaSave(tea.id,{...progress,done:[...progress.done,index]});
