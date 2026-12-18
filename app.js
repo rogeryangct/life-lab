@@ -29,6 +29,7 @@ const presets = [
   {id:'satay', group:'air', name:'沙嗲雞腿排', metrics:[2,0,190], steps:[['第一面',480,'翻面'],['第二面',480,'確認中心溫度達 74 °C']]},
   {id:'burdock', group:'air', name:'酥脆牛蒡絲（回烤）', metrics:[1,0,180], steps:[]},
   {id:'yogurt', group:'yogurt', name:'原味優格', metrics:[1000,50,42], notes:'使用已殺菌的鮮奶與含活菌的原味優格，依優格機或菌種說明操作。發酵完成後冷藏。',steps:[['發酵',28800,'維持設定溫度，完成後冷藏']]},
+  {id:'shrimp-scrambled-eggs',group:'recipes',name:'港式滑蛋蝦仁',serves:2,steps:[]},
   {id:'strength', group:'fitness', name:'肌力訓練', steps:[['組間休息',90,'休息結束後開始下一組'],['訓練間隔',45,'自訂每組訓練時間']]}
 ];
 const fields = {
@@ -168,7 +169,7 @@ function itemList(items, empty) {
   return items.length ? '<div class="grid">' + items.map(item =>
     '<a class="tile" href="#item/' + attr(item.id) + '"><span class="glyph" aria-hidden="true" style="--shade:' +
     categories[item.group][3] + '">' + categories[item.group][2] + '</span><h3>' + escape(item.name) +
-    '</h3><p>' + (item.group==='air' ? item.metrics[2]+'°C ・ '+airTime(item) : recipeCards[item.id]?.facts ? '抹茶 ・ '+recipeCards[item.id].facts[2][1] : categories[item.group][0]) + '</p></a>').join('') + '</div>' : '<div class="panel muted">' + empty + '</div>';
+    '</h3><p>' + (item.group==='air' ? item.metrics[2]+'°C ・ '+airTime(item) : recipeCards[item.id]?.summary || (recipeCards[item.id]?.facts && item.group==='tea' ? '抹茶 ・ '+recipeCards[item.id].facts[2][1] : categories[item.group][0])) + '</p></a>').join('') + '</div>' : '<div class="panel muted">' + empty + '</div>';
 }
 function category(group) {
   const add = group === 'tea' || group === 'recipes';
@@ -214,6 +215,19 @@ function teaPanel(item) {
 const sweetPrep = ['刷洗分批','用刷子洗掉泥沙，保留外皮。大小相近的地瓜一起烤，避免小顆先熟透。'];
 const matchaPrep = ['過篩調膏','把抹茶粉篩入寬口杯或小碗。從熱水中取 10–15 ml，用小湯匙或關機的奶泡器拌成無顆粒的濃膏。'];
 const recipeCards = {
+  'shrimp-scrambled-eggs': {
+    summary:'瓦斯爐・15–20 分鐘・2 人份',
+    facts:[['份量','2 人份'],['總時間','15–20 分鐘'],['火候','中大火 → 中小火']],
+    ingredients:[['野生沙蝦仁','140 g'],['雞蛋','3 顆'],['青蔥','1 根'],['食用油','1½ 大匙'],['蛋液用鹽','¼ 小匙'],['蛋液用白胡椒粉','少許'],['蛋液用冷水','1 大匙'],['蛋液用太白粉','½ 小匙'],['醃料・米酒','1 小匙'],['醃料・鹽','少許'],['醃料・太白粉','½ 小匙'],['醃料・白胡椒粉','少許']],
+    method:[
+      ['處理並醃蝦仁','去除腸泥、沖洗後用廚房紙巾吸乾。加入米酒、鹽、太白粉及白胡椒粉拌勻，冷藏醃漬。','10 分鐘',[['醃漬',[600]]]],
+      ['調製蛋液','將蛋液用太白粉與冷水先攪勻，再加入雞蛋、鹽、白胡椒粉與切好的蔥花，攪拌均勻。'],
+      ['先炒蝦仁','不沾鍋加入 ½ 大匙油，以中大火炒蝦仁至變色、中心不透明且熟透，盛起備用；依蝦仁大小調整時間。','1–2 分鐘',[['先炒蝦仁',[60,120]]]],
+      ['中小火製作滑蛋','將熟蝦仁拌入蛋液，鍋中加入剩餘 1 大匙油，用中小火加熱後倒入蛋液。待底部稍凝固，用鍋鏟從外往內輕輕推疊，不要快速翻攪。','40–90 秒',[['滑蛋',[40,60,90]]]],
+      ['關火盛盤','蛋液即將完全凝固時關火，利用餘溫讓雞蛋熟透，立即盛盤，保留柔嫩口感。']
+    ],
+    tip:'蝦仁吸乾水分、蛋液加少量太白粉水，並分開控制蝦與蛋的火候，是嫩滑的關鍵。計時只是參考，仍需依實際熟度調整。喜歡奶油香氣，可將第二次用油換成 10 g 無鹽奶油。以一盒 140 g 蝦仁搭配 3 顆雞蛋，若蝦仁特價 NT$47，整道料理估計約 NT$65–75。'
+  },
   'sweet-potato': {
     summary:'40–60 分鐘', yieldText:'1 批',
     ingredients:[['帶皮地瓜','大小相近']],
@@ -302,11 +316,11 @@ function recipeDetail(item, favorite) {
   const {ingredients,method,tip,ranges,facts,fixes,related,yieldText} = recipeCards[item.id];
   const tea = item.group === 'tea';
   const servings = item.metrics?.[0];
-  const ratio = tea ? 1 : servings / presets.find(p=>p.id===item.id).metrics[0];
+  const ratio = !item.metrics || tea ? 1 : servings / presets.find(p=>p.id===item.id).metrics[0];
   return `<article class="cookbook">
     <div class="row spread"><a class="back" href="#${item.group}">‹ ${categories[item.group][0]}</a>
     <button data-favorite="${item.id}" aria-pressed="${favorite}">${favorite?'★ 已收藏':'☆ 加入收藏'}</button></div>
-    <header><small>R &amp; A　 /　${tea?'MATCHA':'AIR FRYER'}</small><h1>${escape(item.name)}</h1>
+    <header><small>R &amp; A　 /　${tea?'MATCHA':item.group==='recipes'?'STOVETOP':'AIR FRYER'}</small><h1>${escape(item.name)}</h1>
     <div class="facts">${(facts || [['氣炸溫度',item.metrics[2]+'°C'],['每批'+(ranges?'回烤':'氣炸'),airTime(item)],['份量',yieldText || servings+' 份']]).map(([label,v])=>
       `<div><small>${label}</small><strong>${v}</strong></div>`).join('')}</div></header>
     ${ranges?`<div class="ranges">${ranges.map(([kind,v])=>`<div>${kind}<b>${v} 分鐘</b></div>`).join('')}</div>`:''}
