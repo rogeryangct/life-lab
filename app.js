@@ -15,6 +15,7 @@ const presets = [
   {id:'sweet-potato',group:'air',name:'低溫慢烤地瓜',metrics:[1,0,160],steps:[]},
   {id:'honey-potato',group:'air',name:'先蒸後烤蜜地瓜',metrics:[1,0,200],steps:[]},
   {id:'tianchi', group:'tea', name:'天池高山茶', metrics:[6,150,95], steps:teaSteps([60,50,60,80,110,140,170])},
+  {id:'osmanthus-oolong',group:'tea',name:'小茶栽堂 桂花烏龍茶',metrics:[5,150,95],notes:'110 g 散茶，天然桂花與烏龍茶。先用熱水溫壺，秤取 5 g 茶葉（桂花均勻分布）；不必洗茶。每泡注入 150 g、95°C 熱水，依計時出湯並倒乾。建議 5–7 泡，後兩泡視茶味決定。茶太淡可試 6 g；太苦澀可改 90°C 或縮短時間；緊揉球形茶可將第一泡延長至 60 秒。以實際口感調整，此為建議配方，非原廠七泡設定。',steps:teaSteps([45,35,45,60,90,120,180])},
   {id:'jinxuan',group:'tea',name:'金萱',metrics:[3,150,85],steps:teaSteps([45,45,70,90,120,180])},
   {id:'matcha',group:'tea',name:'鏡面抹茶',steps:[]},
   {id:'matcha-latte',group:'tea',name:'抹茶拿鐵',steps:[]},
