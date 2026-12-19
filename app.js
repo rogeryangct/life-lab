@@ -10,6 +10,7 @@ const categories = {
 };
 const teaSteps = times => times.map((seconds, index) => ['第' + '一二三四五六七'[index] + '泡', seconds, '計時結束後出湯']);
 const presets = [
+  {id:'garlic-lemon-salmon',group:'air',name:'氣炸香蒜檸檬鮭魚',metrics:[1,0,180],steps:[]},
   {id:'chicken-breast',group:'air',name:'優格嫩雞胸',metrics:[1,0,180],steps:[]},
   {id:'sweet-potato',group:'air',name:'低溫慢烤地瓜',metrics:[1,0,160],steps:[]},
   {id:'honey-potato',group:'air',name:'先蒸後烤蜜地瓜',metrics:[1,0,200],steps:[]},
@@ -169,7 +170,7 @@ function itemList(items, empty) {
   return items.length ? '<div class="grid">' + items.map(item =>
     '<a class="tile" href="#item/' + attr(item.id) + '"><span class="glyph" aria-hidden="true" style="--shade:' +
     categories[item.group][3] + '">' + categories[item.group][2] + '</span><h3>' + escape(item.name) +
-    '</h3><p>' + (item.group==='air' ? item.metrics[2]+'°C ・ '+airTime(item) : recipeCards[item.id]?.summary || (recipeCards[item.id]?.facts && item.group==='tea' ? '抹茶 ・ '+recipeCards[item.id].facts[2][1] : categories[item.group][0])) + '</p></a>').join('') + '</div>' : '<div class="panel muted">' + empty + '</div>';
+    '</h3><p>' + (item.group==='air' ? (recipeCards[item.id]?.temperatureLabel || item.metrics[2]+'°C')+' ・ '+airTime(item) : recipeCards[item.id]?.summary || (recipeCards[item.id]?.facts && item.group==='tea' ? '抹茶 ・ '+recipeCards[item.id].facts[2][1] : categories[item.group][0])) + '</p></a>').join('') + '</div>' : '<div class="panel muted">' + empty + '</div>';
 }
 function category(group) {
   const add = group === 'tea' || group === 'recipes';
@@ -215,6 +216,20 @@ function teaPanel(item) {
 const sweetPrep = ['刷洗分批','用刷子洗掉泥沙，保留外皮。大小相近的地瓜一起烤，避免小顆先熟透。'];
 const matchaPrep = ['過篩調膏','把抹茶粉篩入寬口杯或小碗。從熱水中取 10–15 ml，用小湯匙或關機的奶泡器拌成無顆粒的濃膏。'];
 const recipeCards = {
+  'garlic-lemon-salmon': {
+    summary:'11–12 分鐘', temperatureLabel:'180 → 200°C',
+    facts:[['氣炸溫度','180 → 200°C'],['氣炸時間','11–12 分鐘'],['份量','輪切鮭魚 1 片']],
+    ingredients:[['帶皮帶骨輪切鮭魚','1 片（約 2.5–3 cm 厚）'],['鹽','¼ 小匙'],['黑胡椒','適量'],['蒜粉','¼ 小匙'],['橄欖油','½ 小匙（可省略）'],['檸檬汁','1 小匙'],['無鹽奶油','5 g（選用）'],['蔥花','少許（選用）']],
+    method:[
+      ['擦乾','鮭魚完全解凍後，用廚房紙巾吸乾兩面水分。'],
+      ['調味','兩面均勻撒鹽、黑胡椒、蒜粉，薄薄抹橄欖油，靜置；檸檬汁留到起鍋後再加。','10 分鐘'],
+      ['預熱氣炸鍋','預熱至 180°C，炸籃若怕沾黏可薄薄刷油。','3 分鐘'],
+      ['第一階段：180°C','鮭魚平放炸籃，不包錫箔紙，第 6 分鐘時輕輕翻面。','8 分鐘'],
+      ['第二階段：200°C','高溫讓表面微焦。測量最厚處魚肉中心（避開骨頭）達 63°C；未達則改用 180°C 每次補烤 1–2 分鐘，至熟透。','3–4 分鐘'],
+      ['起鍋調味','趁熱放上奶油、淋檸檬汁，再撒蔥花；靜置片刻即享用。','2 分鐘']
+    ],
+    tip:'以已解凍、約 2.5–3 cm 厚的輪切鮭魚為基準。氣炸時間會因厚度、初始溫度與氣炸鍋功率而異。直接放炸籃能保留熱風循環；整片包錫箔紙容易變成蒸魚口感。不必額外加太多油。變化口味：日式鹽烤可省略蒜粉與奶油；味噌燒以味噌 2 小匙、味醂 1 小匙、清酒 1 小匙調勻，最後 3 分鐘刷上；蔥蒜風味可起鍋後淋醬油 2 小匙、蒜末、蔥花與少許香油。'
+  },
   'shrimp-scrambled-eggs': {
     summary:'瓦斯爐・15–20 分鐘・2 人份',
     facts:[['份量','2 人份'],['總時間','15–20 分鐘'],['火候','中大火 → 中小火']],
